@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
-import { SimulatedNotice } from "@/components/system";
+import { SimulatedNotice } from "@/components/system/page-header";
 import { outcomeAction } from "./actions";
 import { fieldError, IDLE, OUTCOME_CHOICES, type FormState } from "./logic";
 

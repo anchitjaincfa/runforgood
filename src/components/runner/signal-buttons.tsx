@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { LiveRegion } from "@/components/system";
+import { LiveRegion } from "@/components/system/live-region";
 import { isFailedResult, failedMessage } from "@/components/listings/logic";
 import { postSignalAction } from "./actions";
 import { SIGNAL_CHOICES } from "./logic";
