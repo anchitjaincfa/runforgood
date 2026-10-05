@@ -1,0 +1,753 @@
+Reading additional input from stdin...
+OpenAI Codex v0.160.0
+--------
+workdir: /private/tmp/claude-501/-Users-anchitjain/e9e7eced-91a0-436a-a97a-804513540e4e/scratchpad/plan
+model: gpt-5.6-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: low
+reasoning summaries: none
+session id: 01a10aea-d50a-7272-8475-62d7dc593dc3
+--------
+user
+You are a skeptical staff engineer + product strategist reviewing PLAN.v1.md (read it). Product: Run for Good, a board of open charity marathon spots. Debate round 1 of 4. Give a numbered, prioritized critique: (a) product/market gaps and missing features (the plan must be exhaustive, so list concrete features to ADD), (b) data-honesty/legal risks, (c) architecture/build-process risks given: no local disk, GitHub API + Actions only, parallel subagents, Vercel + shared Supabase. Be concrete; propose fixes. End with a verdict.
+warning: clamping SessionEnd hook timeout to 3s in /Users/anchitjain/.codex/plugins/cache/openai-codex/codex/1.0.6/hooks/hooks.json
+2026-10-05T07:15:25.236733Z ERROR codex_rmcp_client::oauth::refresh_transaction: error=failed to refresh OAuth tokens for server supabase-anqa
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll read the plan and assess it against the product, data/legal, and constrained delivery architecture. I’ll treat “exhaustive” skeptically and call out specific additions and fixes.
+exec
+/bin/zsh -lc "sed -n '1,260p' PLAN.v1.md" in /private/tmp/claude-501/-Users-anchitjain/e9e7eced-91a0-436a-a97a-804513540e4e/scratchpad/plan
+ succeeded in 0ms:
+# Run for Good — Plan v1
+Source: IdeaBrowser 2026-10-04 "Run for Good - Marathon Charity Platform". Thesis: NYC Marathon lottery took 240k+ applications, ~1% accepted; charity spots (670 NYRR charities, $80M raised) are the backup. Build a LIVE BOARD of every open charity spot in major marathons; runners filter by race / fundraising minimum / deadline; small charities list spots free at first (supply seeding), later charge charities $75–150 placement fee or runners a small finder fee. Start with one race + Airtable; email 50 charities; post in running subreddits after lottery results.
+
+## 0. Constraints / non-goals
+- Private GitHub repo anchitjaincfa/runforgood; NOTHING built on user's disk (Contents API / Git Data API / Actions as workstation). Subagents get an explicit DISK RULE.
+- Vercel links for UI at the end. Free tiers only. Stripe/payments = preview-only (no keys).
+- Honesty: race facts (names, cities, months) are public; fundraising minimums/deadlines/charity rosters are ILLUSTRATIVE SEED DATA, visibly labeled "Demo data — confirm with the charity". Never present invented numbers as real. We are NOT affiliated with NYRR/any race. No fabricated testimonials.
+- Not a bib marketplace: we list official charity-partner spots only; never resell bibs.
+
+## 1. Users & jobs
+1. Runner (rejected from lottery): "find me any charity spot I can still get, for a race I can run, with a fundraising minimum I can hit, before deadline X".
+2. Charity coordinator (small nonprofit): "list my unfilled spots in 5 minutes, get qualified runners, stop losing spots".
+3. Admin/curator (us): verify charities, keep data fresh, moderate.
+4. Race organizer (later): claim race page, official feed.
+
+## 2. Feature set (exhaustive)
+### Runner side
+- Home: hero, live counters (open spots, charities, races, soonest deadline), "closing soon" strip, lottery-reject CTA.
+- Board (/spots): table+card views; filters: race, city/country, month, distance (marathon/half), fundraising min (slider), deadline window, spot type (guaranteed bib / waitlist / team), cause category, charity size, "no experience needed", "has training program", "has fundraising coach", currency; sort by deadline, minimum, spots remaining, freshness; URL-synced filters; saved filter presets.
+- Spot detail: race, charity, minimum, fee, deadline, spots remaining, what's included (jersey, coaching, cheer squad), commitments, fundraising-progress benchmarks, "last confirmed N days ago" freshness badge, apply/inquire form, share, add-to-calendar (ICS), report a problem.
+- Race pages (/races/[slug]): facts, how lottery works, open-spot count, typical charity-minimum range (computed), timeline, FAQ, other ways in (time-qualifying, guaranteed entry, tours — informational only).
+- Charity pages (/charities/[slug]): mission, causes, past results (labeled), open spots across races, verification status.
+- Compare: select up to 4 spots, side-by-side (minimum, fee, deadline, perks, effective "cost to you").
+- Fundraising planner: pick spot -> weekly target, suggested ask schedule, email/text templates, shareable progress page mock.
+- "Can I afford it?" calculator: minimum + registration fee + travel optional.
+- Eligibility quiz ("Spot Finder"): 6 questions -> ranked spots with reasons.
+- Alerts: email-me when new spot matches filters / deadline in 7 days; double opt-in; unsubscribe; digest frequency.
+- Watchlist (saved spots) without account via magic link; accounts via Supabase email magic link.
+- Lottery-results mode: banner + landing page switch when a lottery drops (/after-the-lottery), pre-filled for rejected applicants.
+- Guides (SEO): "how charity marathon spots work", "fundraising minimums explained", per-race guides, glossary, FAQ; JSON-LD (Event, FAQPage, Organization); sitemap, robots, OG images.
+- Public feed: /feed.xml (RSS), /spots.ics, /api/v1/spots (JSON, rate-limited, CORS) for Reddit bots/newsletters.
+### Charity side
+- Claim/register charity: EIN-like field (format-validated only), website domain email check, status pending->verified by admin.
+- Dashboard: spots list, add/edit/pause/close spot, bulk CSV upload, spots-filled counter, inquiries inbox (status: new/contacted/accepted/declined), runner message templates, expiry reminders ("still open?" weekly nudge keeps freshness), analytics (views, saves, inquiries, conversion).
+- Free listing tier with placement-fee preview ($75–150) + "featured" upgrade (Stripe preview-only, no real charge).
+- Embed widget (iframe/JS snippet) showing their open spots on their site.
+### Admin
+- Review queue (charities, spots, reports), freshness audit (stale >14d auto-hide), duplicate detection, CSV import of spots, race CRUD, audit log, outreach tracker (50-charity email campaign CRM: contacted/replied/listed), email template previews, KPI dashboard.
+### Platform
+- Supabase Postgres schema `runforgood` (RLS everywhere), Auth magic links, Next.js 16 App Router, TypeScript, Tailwind, Vercel. Server actions validated with zod. Rate limits, honeypot+turnstile-less spam guard, GDPR-style delete/export for alert subscribers, privacy/terms, accessibility (WCAG AA), responsive, dark mode, i18n-ready currency/date formatting.
+- Observability: event table (analytics-lite), error boundary pages, health endpoint.
+- Tests: vitest (domain engine: filters, sorting, freshness, matching), Playwright smoke on Vercel preview, contract tests for API shape.
+
+## 3. Domain model
+race(id, slug, name, city, country, date, distance, lottery_open/close dates, lottery_results_date, url)
+charity(id, slug, name, mission, causes[], size, website, verified_status, owner_user_id, ein_format_ok)
+spot(id, race_id, charity_id, type, min_fundraise_cents, currency, reg_fee_cents, deadline, spots_total, spots_remaining, perks[], commitments, last_confirmed_at, status[open|paused|filled|expired], source[charity|admin|import], is_demo)
+inquiry(id, spot_id, runner_name, email, message, status), alert_subscription(id,email,filters jsonb,frequency,confirmed_at,token), saved_spot, report, event, audit_log, outreach_contact.
+
+## 4. Architecture & agent work split (file-tree ownership, frozen contract)
+- Contract package src/contract/*.ts: types, zod schemas, payload shapes, enums, demo tenant/ids.
+- W1 schema+seed+RLS (supabase/**), W2 domain engine (src/lib/engine/** pure functions + tests), W3 runner UI (src/app/(public)/**), W4 charity dashboard (src/app/charity/**), W5 admin (src/app/admin/**), W6 SEO/content/guides/API/feeds, W7 alerts/email + cron, W8 CI/infra/Playwright.
+- Integration pass: seed live data, golden e2e test, Codex review of integrated bundle.
+
+## 5. Phases
+P0 repo+scaffold+CI (Actions workstation: scaffold.yml, lockfile.yml) -> P1 contract+schema+seed+engine -> P2 parallel UI workstreams -> P3 integration + e2e -> P4 Codex review + fixes -> P5 deploy, smoke, Vercel links, docs/STATUS.md.
+
+## 6. Risks
+Stale data (mitigate: freshness badges, auto-hide, weekly nudges); trust (verification badges, report button); legal (no bib resale, disclaimers, no affiliation claims); cold-start supply (outreach CRM, free tier); fake data misuse (demo labels everywhere); spam (rate limits).
+
+## 7. Success metrics
+open spots listed, charities claimed, alerts confirmed, inquiries/spot, listing freshness %, time-to-list < 5 min.
+
+codex
+The plan is feature-rich but not exhaustive in the ways that matter most: inventory acquisition, verification provenance, transaction handoff, and failure-safe operations. I’m checking the legal/data claims against primary sources before prioritizing the critique.
+web search: 
+web search: site:ftc.gov CAN-SPAM commercial email requirements official ...
+codex
+## Round 1 critique
+
+1. **P0 — The plan confuses a broad feature inventory with an exhaustive product specification.**
+
+   Many screens are named, but critical workflows, states, permissions, and failure cases are undefined. “Exhaustive” should mean each launch-critical workflow has entry criteria, state transitions, empty/error states, ownership, and acceptance tests.
+
+   Add a requirements matrix covering:
+
+   - Anonymous runner → outbound application → confirmation → accepted/rejected/withdrawn.
+   - Charity invitation → identity verification → organization claim → spot publication → updates → closure.
+   - Disputed claim, ownership transfer, rejected verification, suspended account, and appeal.
+   - Expired deadline, race cancellation/date change, oversubscribed spot, reopened inventory, duplicate inquiry, and bounced email.
+   - Admin impersonation/support, data correction, account deletion, and audit export.
+   - Explicit MVP, beta, and post-launch scope. Building the stated feature set at once will bury the market test.
+
+2. **P0 — “Live board” is the value proposition, but there is no credible mechanism for obtaining live inventory.**
+
+   Weekly charity nudges do not create coverage or prove that a spot remains available. “Every open charity spot” is currently an unsupported aspiration.
+
+   Add:
+
+   - A documented source strategy per race: official partner roster, charity-submitted inventory, admin-confirmed data, permitted structured feed, or permitted manual research.
+   - `source_url`, source publisher, observed timestamp, confirmation method, confirmer identity, evidence snapshot/hash, and next-review date.
+   - Source-specific confidence levels: `official_feed`, `charity_confirmed`, `admin_observed`, `unverified`, and `demo`.
+   - Coverage reporting: “42 of 610 official partners checked; 17 currently report availability.”
+   - Race-edition completeness indicators rather than an unqualified “live” claim.
+   - Import reconciliation, changed-source detection, and human-review queues.
+   - A low-friction “confirm one click” email flow for charity coordinators.
+
+   Do not promise “every” until there is a measurable coverage denominator and a repeatable acquisition system.
+
+3. **P0 — Availability is underspecified and likely to become dishonest.**
+
+   `spots_remaining` implies exact inventory, but charities may only know “accepting applications,” and one inquiry is not one reserved bib.
+
+   Replace the single number with:
+
+   - Availability type: exact count, approximate count, accepting applications, waitlist, or unknown.
+   - Application state versus guaranteed allocation.
+   - `as_of`, `confirmed_by`, confidence, and estimated-close date.
+   - Optional capacity range.
+   - Clear copy such as “Charity reports accepting applications” rather than “3 spots left.”
+   - A transactional update policy to prevent two administrators overwriting inventory.
+
+   “Open spot” also needs a formal definition: accepting applications, offered to runner, reserved, contract signed, race registration completed, or merely a charity allocation.
+
+4. **P0 — The runner’s real conversion journey ends where this product currently stops.**
+
+   An inquiry form is not the same as applying for an official charity entry. Runners need to know what happens next and which party controls acceptance.
+
+   Add:
+
+   - Primary CTA types: apply on charity site, inquire, join waitlist, or request introduction.
+   - Canonical official application URL and visible destination domain.
+   - Application instructions, expected response time, selection criteria, deposit requirements, and application status.
+   - Runner-side application tracker with external-application/manual status support.
+   - Duplicate-application warning and a consolidated communications timeline.
+   - “This does not reserve an entry” confirmation before submission.
+   - Anti-phishing link treatment and verified-domain display.
+
+5. **P0 — The domain model treats a recurring race as one record.**
+
+   Race facts, official partners, minimums, dates, and policies vary by year. A single `race.date` will corrupt history and SEO when the next edition arrives.
+
+   Split the model into:
+
+   - `race_series` — stable identity, organizer, location, official domain.
+   - `race_edition` — year, dates, distances, status, lottery timeline, cancellation status.
+   - `charity_partnership` — charity ↔ edition, official status, evidence, tier.
+   - `spot_offer` — the charity’s terms and availability for that edition.
+   - Versioned terms and availability observations.
+   - Time zones on every deadline and race date.
+   - Archived editions with immutable public URLs.
+
+6. **P0 — Charity verification is materially too weak.**
+
+   EIN format validation and a domain email establish neither tax-exempt status nor race-partner authorization. Verification needs separate dimensions.
+
+   Add independent badges and evidence for:
+
+   - Legal organization verified.
+   - Tax-exempt/deductibility status verified, where applicable.
+   - Website/domain control verified.
+   - Authorized representative verified.
+   - Official partner for a specific race edition verified.
+   - Current spot terms confirmed.
+
+   IRS TEOS can support US tax-status checks, but it has limitations and does not establish race authorization; some legitimate eligible donees may not appear under the expected public name. Use it as one signal, not a universal truth. [IRS Tax Exempt Organization Search](https://www.irs.gov/charities-non-profits/tax-exempt-organization-search)
+
+7. **P0 — The seed-data policy remains capable of misleading users.**
+
+   A global “Demo data” label is insufficient if fictional figures appear in counters, filters, computed ranges, feeds, APIs, schema markup, screenshots, or search snippets.
+
+   Fix this structurally:
+
+   - Physically separate demo and production tenants or databases.
+   - Exclude demo records from public API, RSS, ICS, sitemap, JSON-LD, alerts, analytics, and live counters by default.
+   - Require `source_url`, `verified_at`, and evidence before production publication.
+   - Prevent mixed demo/live aggregates.
+   - Use “Example” routes with `noindex`.
+   - Make production deployment fail if demo records are publicly queryable.
+   - Never compute “typical minimum” from illustrative data.
+
+   Also revalidate the thesis numbers. The plan says “670 charities, $80M raised,” while NYRR’s 2025 media guide describes more than 600 partners and nearly $600 million raised since 2006. Those may refer to different definitions or periods, but they cannot be repeated without date, scope, and source. [NYRR 2025 media guide](https://webassets.nyrr.org/nyrrwebsiteassets/TCSNYCM25_Media%20Guide_DIGITAL_M2_2.pdf)
+
+8. **P0 — Fundraising obligations and runner financial exposure are not modeled adequately.**
+
+   “Can I afford it?” risks understating liability. Charity programs can involve personal guarantees, card authorizations, deposits, cancellation deadlines, and nonrefundable race fees.
+
+   Add structured fields for:
+
+   - Fundraising commitment versus suggested target.
+   - Personal shortfall liability and payment-authorization terms.
+   - Deposit, registration fee, platform fee, and processing fees.
+   - Tax deductibility caveat.
+   - Withdrawal, injury, deferral, transfer, and cancellation policies.
+   - Residency, age, pace, prior-fundraising, and employer-match eligibility.
+   - Whether matching gifts count and by what deadline.
+   - Required agreement URL and terms-confirmed timestamp.
+
+   Do not calculate “effective cost to you” unless all required inputs are known. Show “unknown” rather than a confident but partial number.
+
+9. **P0 — The legal/compliance plan is a disclaimer, not an operating policy.**
+
+   Add a prelaunch legal review covering:
+
+   - Nominative use of race and charity names, logos, photos, and trademarks.
+   - Organizer terms governing partner lists, scraping, automated access, and commercial reuse.
+   - Whether placement or runner finder fees conflict with organizer/charity agreements.
+   - Consumer-protection implications of “verified,” “guaranteed,” “live,” and ranking claims.
+   - Terms allocating responsibility for spot accuracy, applications, disputes, and fundraising contracts.
+   - DMCA/IP complaint and takedown process.
+   - Incident response, breach notification, subprocessors, retention, and jurisdiction.
+   - A prohibition on accepting donations or holding fundraising money unless that becomes a separately reviewed product.
+
+   Prefer text-only nominative references until logo permissions are documented.
+
+10. **P0 — Email compliance is incomplete across alerts, outreach, and product messaging.**
+
+   Double opt-in only covers runner alerts. The 50-charity cold-outreach CRM, weekly freshness nudges, promotional digests, transactional inquiry notifications, and magic links need separate classifications and suppression behavior.
+
+   Add:
+
+   - Consent/legal-basis and message-purpose fields.
+   - Global suppression list that survives account deletion where legally required.
+   - Sender identity, postal address, unsubscribe, preference center, and opt-out SLA.
+   - Bounce/complaint handling and domain authentication.
+   - Separate transactional and marketing streams.
+   - Regional eligibility rules rather than calling everything “GDPR-style.”
+   - No tracking pixels by default; explicit analytics policy if introduced.
+
+   FTC guidance requires truthful headers and subjects, a physical address, and an opt-out mechanism for covered commercial email. [FTC CAN-SPAM guidance](https://www.ftc.gov/news-events/news/press-releases/2019/02/ftc-completes-review-can-spam-rule) UK electronic-marketing rules can require specific consent for individual subscribers and distinguish corporate subscribers. [ICO direct-marketing guidance](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/direct-marketing-guidance/plan-direct-marketing/?q=consent)
+
+11. **P1 — Marketplace ranking and monetization create an undisclosed conflict.**
+
+   “Featured” placement can undermine the claim that results are ranked for runner fit. A runner finder fee also introduces abandonment and may look like bib brokering even if technically structured otherwise.
+
+   Add:
+
+   - A published organic ranking specification.
+   - Clear “Sponsored” labels and separation from relevance ranking.
+   - No pay-to-suppress or pay-to-verify.
+   - Explanation of how ties, freshness, and missing fields affect rank.
+   - Refund and dispute policies before activating payments.
+   - A pricing experiment plan based on completed introductions, not vanity traffic.
+
+   Validate willingness to pay before building Stripe preview UI. The likely MVP customer is the runner; the likely payer is still unproven.
+
+12. **P1 — The plan does not resolve the cold-start strategy.**
+
+   Building alerts, comparison, planners, widgets, feeds, dashboards, and admin analytics before obtaining trustworthy supply is inverted.
+
+   Use a staged launch:
+
+   - Phase A: one race edition, manually verified records, outbound application links, freshness workflow, and analytics.
+   - Phase B: charity claim/update flow and runner alerts after sufficient inventory exists.
+   - Phase C: dashboards, inboxes, widgets, public API, and monetization only after repeat usage.
+   - Set gates such as 70% roster reviewed, 30 verified active offers, median freshness under seven days, and a minimum inquiry-to-application conversion rate.
+
+   Add supply metrics: official partners identified, contactability rate, verification turnaround, update response rate, coverage by tier, and stale-record rate.
+
+13. **P1 — Important runner filters and accessibility details are missing.**
+
+   Add:
+
+   - Race edition/year, exact race distance, date, deadline time zone, runner residency, age, pace/qualifying constraints, application fee, fundraising liability, training geography, virtual/in-person training, and accessibility accommodations.
+   - Travel-document and residency caveats for international races.
+   - “Unknown” handling for every filter; never silently exclude incomplete listings.
+   - Units, currency-conversion timestamp, and a switch between original and estimated home currency.
+   - Keyboard-operable tables, accessible comparison semantics, reduced motion, focus management, and screen-reader announcements for filter results.
+   - Plain-language reading level and translated critical legal/financial terms before broad internationalization.
+
+14. **P1 — Inquiry handling creates avoidable PII and security exposure.**
+
+   The plan stores runner names, emails, messages, magic-link tokens, and potentially sensitive narratives without defining retention or access boundaries.
+
+   Add:
+
+   - Data minimization and message-length/content limits.
+   - Encrypted or hashed one-time tokens with expiry and rotation.
+   - Retention schedules per record type.
+   - Charity-scoped access and automatic removal after closure.
+   - Redaction tools and safe admin views.
+   - Download/export controls, access logging, and bulk-export restrictions.
+   - Account enumeration protection.
+   - Attachment prohibition at launch.
+   - Abuse reporting, blocklists, and content moderation policy.
+   - Separate consent for sharing runner details with a charity.
+
+15. **P0 architecture — A shared Supabase instance makes parallel development and Vercel previews dangerous.**
+
+   Multiple agents and preview deployments can collide on migrations, seed data, auth redirects, cron jobs, email sends, and shared records.
+
+   Fix with:
+
+   - Separate Supabase projects for production and non-production if free-tier limits permit.
+   - If not, isolated schemas or deterministic per-branch namespaces, plus a hard prohibition on preview writes to production tables.
+   - Environment identity enforced in application code and database policies.
+   - Preview email sink and disabled cron/outbound messaging.
+   - Branch-specific seed identifiers and cleanup jobs.
+   - Migration ownership by one workstream; other agents submit schema proposals against the frozen contract.
+   - Database migration checksums and a single serialized migration workflow.
+   - Production deployment approval after staging migrations and backup verification.
+
+16. **P0 architecture — “RLS everywhere” is not a design.**
+
+   The plan needs an authorization matrix before parallel agents write queries.
+
+   Specify roles and operations for anonymous runners, authenticated runners, charity members, charity owners, moderators, admins, and service jobs. Add:
+
+   - Organization membership and invitations rather than a single `owner_user_id`.
+   - Least-privilege policies per table and operation.
+   - Server-only service-role access.
+   - Tests proving cross-charity reads/writes fail.
+   - View/function security settings and explicit grants.
+   - Protection for event, inquiry, audit, and subscriber tables.
+   - Immutable or append-only audit records.
+   - A policy for public views that cannot leak email or internal evidence.
+
+17. **P0 architecture — The frozen contract will not prevent integration failure.**
+
+   Parallel agents will still disagree about route conventions, query ownership, generated clients, errors, loading states, environment variables, and component APIs.
+
+   Add an integration contract containing:
+
+   - OpenAPI or equivalent API definitions with examples.
+   - Database migration and generated-type workflow.
+   - Shared error envelope and status-code rules.
+   - Authentication/session contract.
+   - Route map, navigation ownership, and layout boundaries.
+   - Stable fixture factory rather than shared mutable seed IDs.
+   - Design tokens and shared UI primitives established before UI branches.
+   - Mock adapters so UI work does not require a live shared database.
+   - CODEOWNERS and one integration owner with authority to resolve contract changes.
+   - Merge order, contract-version checks, and compatibility rules.
+
+18. **P0 build process — GitHub API and Actions cannot be treated like a normal workstation.**
+
+   The plan names workflows but not the safe write/merge protocol. Concurrent Contents API writes are SHA-sensitive; generated scaffolds and lockfiles are high-conflict files; Actions can publish artifacts from stale commits.
+
+   Add:
+
+   - One branch per agent/workstream and no direct writes to the integration branch.
+   - Base-commit SHA pinning for every agent task.
+   - Git Data API atomic tree/commit creation for multi-file changes rather than many independent file writes.
+   - Required PR checks and merge queue.
+   - Central ownership of `package.json`, lockfile, contract files, migrations, and workflow YAML.
+   - Dependency-change request mechanism rather than parallel lockfile edits.
+   - Rebase/revalidation against the current contract before merge.
+   - Commit provenance in `STATUS.md`, including workflow run IDs and deployed SHA.
+   - Repository bootstrap verification before parallel work starts.
+   - Action permissions pinned to least privilege and third-party actions pinned to immutable commit SHAs.
+
+19. **P0 deployment — Vercel previews plus a shared backend can produce false test confidence and real side effects.**
+
+   A Playwright smoke test against a preview is not sufficient if that preview uses shared data or asynchronous deploy aliases.
+
+   Add:
+
+   - Deploy-by-commit and verify the returned deployment SHA.
+   - Unique test namespace per workflow run.
+   - No production auth callback, email, cron, or analytics side effects from previews.
+   - Seed → test → cleanup lifecycle that is safe after cancellation.
+   - Promotion of the same tested artifact where possible.
+   - Migration compatibility checks for old and new app versions during rollout.
+   - Rollback procedure for both application and schema.
+   - Synthetic tests for anonymous browse, charity authorization, inquiry submission, and stale-record hiding.
+   - Vercel/Supabase quota alarms and degraded-mode behavior.
+
+20. **P1 architecture — Several platform claims have no implementation choice or realistic free-tier analysis.**
+
+   “Rate limits,” email alerts, cron, analytics, Turnstile-less spam prevention, feeds, and OG images each consume serverless/database/email resources.
+
+   Specify:
+
+   - Email provider, verified sender domain, quotas, retries, idempotency, and dead-letter handling.
+   - Cron provider and duplicate-execution protection.
+   - Distributed rate-limit store; in-memory limits are ineffective across serverless instances.
+   - Feed generation/caching strategy and maximum record count.
+   - Bot protection escalation path; honeypots alone will not protect public inquiry endpoints.
+   - Event sampling, retention, aggregation, and PII exclusions.
+   - Free-tier capacity budget with expected daily reads, writes, emails, build minutes, and bandwidth.
+   - Degraded behavior when any quota is exhausted.
+
+21. **P1 — Success metrics do not test whether the marketplace creates value safely.**
+
+   Current metrics can all rise while runners receive stale listings and charities receive poor leads.
+
+   Add:
+
+   - Verified coverage of the official partner roster.
+   - Listing accuracy from sampled audits.
+   - Median confirmation age.
+   - Outbound application clicks and completed applications.
+   - Inquiry response time.
+   - Accepted-runner rate and filled allocations.
+   - Runner-reported stale/misleading rate.
+   - Charity update burden and retention across race editions.
+   - Email complaint/unsubscribe rates.
+   - Safety incidents and verification reversals.
+   - Guardrails: no “live” launch below a defined accuracy threshold.
+
+## Verdict
+
+**No-go for full build; conditional go for a sharply reduced validation release.**
+
+The plan is ambitious but presently overbuilt on runner-facing features and underdesigned around the product’s essential promise: verified, current, edition-specific availability. Before parallel implementation, rewrite the plan around provenance, race editions, charity authorization, application handoff, privacy, environment isolation, and a serialized GitHub-only integration protocol.
+
+A defensible first release is one race edition, manually verified inventory, explicit source/freshness labels, official outbound application links, basic filtering, reporting, and a charity confirmation flow. Comparison tools, fundraising planners, public APIs, widgets, inboxes, monetization, and broad SEO should wait until supply accuracy and runner conversion are demonstrated.
+hook: Stop
+hook: Stop Completed
+tokens used
+18,880
+## Round 1 critique
+
+1. **P0 — The plan confuses a broad feature inventory with an exhaustive product specification.**
+
+   Many screens are named, but critical workflows, states, permissions, and failure cases are undefined. “Exhaustive” should mean each launch-critical workflow has entry criteria, state transitions, empty/error states, ownership, and acceptance tests.
+
+   Add a requirements matrix covering:
+
+   - Anonymous runner → outbound application → confirmation → accepted/rejected/withdrawn.
+   - Charity invitation → identity verification → organization claim → spot publication → updates → closure.
+   - Disputed claim, ownership transfer, rejected verification, suspended account, and appeal.
+   - Expired deadline, race cancellation/date change, oversubscribed spot, reopened inventory, duplicate inquiry, and bounced email.
+   - Admin impersonation/support, data correction, account deletion, and audit export.
+   - Explicit MVP, beta, and post-launch scope. Building the stated feature set at once will bury the market test.
+
+2. **P0 — “Live board” is the value proposition, but there is no credible mechanism for obtaining live inventory.**
+
+   Weekly charity nudges do not create coverage or prove that a spot remains available. “Every open charity spot” is currently an unsupported aspiration.
+
+   Add:
+
+   - A documented source strategy per race: official partner roster, charity-submitted inventory, admin-confirmed data, permitted structured feed, or permitted manual research.
+   - `source_url`, source publisher, observed timestamp, confirmation method, confirmer identity, evidence snapshot/hash, and next-review date.
+   - Source-specific confidence levels: `official_feed`, `charity_confirmed`, `admin_observed`, `unverified`, and `demo`.
+   - Coverage reporting: “42 of 610 official partners checked; 17 currently report availability.”
+   - Race-edition completeness indicators rather than an unqualified “live” claim.
+   - Import reconciliation, changed-source detection, and human-review queues.
+   - A low-friction “confirm one click” email flow for charity coordinators.
+
+   Do not promise “every” until there is a measurable coverage denominator and a repeatable acquisition system.
+
+3. **P0 — Availability is underspecified and likely to become dishonest.**
+
+   `spots_remaining` implies exact inventory, but charities may only know “accepting applications,” and one inquiry is not one reserved bib.
+
+   Replace the single number with:
+
+   - Availability type: exact count, approximate count, accepting applications, waitlist, or unknown.
+   - Application state versus guaranteed allocation.
+   - `as_of`, `confirmed_by`, confidence, and estimated-close date.
+   - Optional capacity range.
+   - Clear copy such as “Charity reports accepting applications” rather than “3 spots left.”
+   - A transactional update policy to prevent two administrators overwriting inventory.
+
+   “Open spot” also needs a formal definition: accepting applications, offered to runner, reserved, contract signed, race registration completed, or merely a charity allocation.
+
+4. **P0 — The runner’s real conversion journey ends where this product currently stops.**
+
+   An inquiry form is not the same as applying for an official charity entry. Runners need to know what happens next and which party controls acceptance.
+
+   Add:
+
+   - Primary CTA types: apply on charity site, inquire, join waitlist, or request introduction.
+   - Canonical official application URL and visible destination domain.
+   - Application instructions, expected response time, selection criteria, deposit requirements, and application status.
+   - Runner-side application tracker with external-application/manual status support.
+   - Duplicate-application warning and a consolidated communications timeline.
+   - “This does not reserve an entry” confirmation before submission.
+   - Anti-phishing link treatment and verified-domain display.
+
+5. **P0 — The domain model treats a recurring race as one record.**
+
+   Race facts, official partners, minimums, dates, and policies vary by year. A single `race.date` will corrupt history and SEO when the next edition arrives.
+
+   Split the model into:
+
+   - `race_series` — stable identity, organizer, location, official domain.
+   - `race_edition` — year, dates, distances, status, lottery timeline, cancellation status.
+   - `charity_partnership` — charity ↔ edition, official status, evidence, tier.
+   - `spot_offer` — the charity’s terms and availability for that edition.
+   - Versioned terms and availability observations.
+   - Time zones on every deadline and race date.
+   - Archived editions with immutable public URLs.
+
+6. **P0 — Charity verification is materially too weak.**
+
+   EIN format validation and a domain email establish neither tax-exempt status nor race-partner authorization. Verification needs separate dimensions.
+
+   Add independent badges and evidence for:
+
+   - Legal organization verified.
+   - Tax-exempt/deductibility status verified, where applicable.
+   - Website/domain control verified.
+   - Authorized representative verified.
+   - Official partner for a specific race edition verified.
+   - Current spot terms confirmed.
+
+   IRS TEOS can support US tax-status checks, but it has limitations and does not establish race authorization; some legitimate eligible donees may not appear under the expected public name. Use it as one signal, not a universal truth. [IRS Tax Exempt Organization Search](https://www.irs.gov/charities-non-profits/tax-exempt-organization-search)
+
+7. **P0 — The seed-data policy remains capable of misleading users.**
+
+   A global “Demo data” label is insufficient if fictional figures appear in counters, filters, computed ranges, feeds, APIs, schema markup, screenshots, or search snippets.
+
+   Fix this structurally:
+
+   - Physically separate demo and production tenants or databases.
+   - Exclude demo records from public API, RSS, ICS, sitemap, JSON-LD, alerts, analytics, and live counters by default.
+   - Require `source_url`, `verified_at`, and evidence before production publication.
+   - Prevent mixed demo/live aggregates.
+   - Use “Example” routes with `noindex`.
+   - Make production deployment fail if demo records are publicly queryable.
+   - Never compute “typical minimum” from illustrative data.
+
+   Also revalidate the thesis numbers. The plan says “670 charities, $80M raised,” while NYRR’s 2025 media guide describes more than 600 partners and nearly $600 million raised since 2006. Those may refer to different definitions or periods, but they cannot be repeated without date, scope, and source. [NYRR 2025 media guide](https://webassets.nyrr.org/nyrrwebsiteassets/TCSNYCM25_Media%20Guide_DIGITAL_M2_2.pdf)
+
+8. **P0 — Fundraising obligations and runner financial exposure are not modeled adequately.**
+
+   “Can I afford it?” risks understating liability. Charity programs can involve personal guarantees, card authorizations, deposits, cancellation deadlines, and nonrefundable race fees.
+
+   Add structured fields for:
+
+   - Fundraising commitment versus suggested target.
+   - Personal shortfall liability and payment-authorization terms.
+   - Deposit, registration fee, platform fee, and processing fees.
+   - Tax deductibility caveat.
+   - Withdrawal, injury, deferral, transfer, and cancellation policies.
+   - Residency, age, pace, prior-fundraising, and employer-match eligibility.
+   - Whether matching gifts count and by what deadline.
+   - Required agreement URL and terms-confirmed timestamp.
+
+   Do not calculate “effective cost to you” unless all required inputs are known. Show “unknown” rather than a confident but partial number.
+
+9. **P0 — The legal/compliance plan is a disclaimer, not an operating policy.**
+
+   Add a prelaunch legal review covering:
+
+   - Nominative use of race and charity names, logos, photos, and trademarks.
+   - Organizer terms governing partner lists, scraping, automated access, and commercial reuse.
+   - Whether placement or runner finder fees conflict with organizer/charity agreements.
+   - Consumer-protection implications of “verified,” “guaranteed,” “live,” and ranking claims.
+   - Terms allocating responsibility for spot accuracy, applications, disputes, and fundraising contracts.
+   - DMCA/IP complaint and takedown process.
+   - Incident response, breach notification, subprocessors, retention, and jurisdiction.
+   - A prohibition on accepting donations or holding fundraising money unless that becomes a separately reviewed product.
+
+   Prefer text-only nominative references until logo permissions are documented.
+
+10. **P0 — Email compliance is incomplete across alerts, outreach, and product messaging.**
+
+   Double opt-in only covers runner alerts. The 50-charity cold-outreach CRM, weekly freshness nudges, promotional digests, transactional inquiry notifications, and magic links need separate classifications and suppression behavior.
+
+   Add:
+
+   - Consent/legal-basis and message-purpose fields.
+   - Global suppression list that survives account deletion where legally required.
+   - Sender identity, postal address, unsubscribe, preference center, and opt-out SLA.
+   - Bounce/complaint handling and domain authentication.
+   - Separate transactional and marketing streams.
+   - Regional eligibility rules rather than calling everything “GDPR-style.”
+   - No tracking pixels by default; explicit analytics policy if introduced.
+
+   FTC guidance requires truthful headers and subjects, a physical address, and an opt-out mechanism for covered commercial email. [FTC CAN-SPAM guidance](https://www.ftc.gov/news-events/news/press-releases/2019/02/ftc-completes-review-can-spam-rule) UK electronic-marketing rules can require specific consent for individual subscribers and distinguish corporate subscribers. [ICO direct-marketing guidance](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/direct-marketing-guidance/plan-direct-marketing/?q=consent)
+
+11. **P1 — Marketplace ranking and monetization create an undisclosed conflict.**
+
+   “Featured” placement can undermine the claim that results are ranked for runner fit. A runner finder fee also introduces abandonment and may look like bib brokering even if technically structured otherwise.
+
+   Add:
+
+   - A published organic ranking specification.
+   - Clear “Sponsored” labels and separation from relevance ranking.
+   - No pay-to-suppress or pay-to-verify.
+   - Explanation of how ties, freshness, and missing fields affect rank.
+   - Refund and dispute policies before activating payments.
+   - A pricing experiment plan based on completed introductions, not vanity traffic.
+
+   Validate willingness to pay before building Stripe preview UI. The likely MVP customer is the runner; the likely payer is still unproven.
+
+12. **P1 — The plan does not resolve the cold-start strategy.**
+
+   Building alerts, comparison, planners, widgets, feeds, dashboards, and admin analytics before obtaining trustworthy supply is inverted.
+
+   Use a staged launch:
+
+   - Phase A: one race edition, manually verified records, outbound application links, freshness workflow, and analytics.
+   - Phase B: charity claim/update flow and runner alerts after sufficient inventory exists.
+   - Phase C: dashboards, inboxes, widgets, public API, and monetization only after repeat usage.
+   - Set gates such as 70% roster reviewed, 30 verified active offers, median freshness under seven days, and a minimum inquiry-to-application conversion rate.
+
+   Add supply metrics: official partners identified, contactability rate, verification turnaround, update response rate, coverage by tier, and stale-record rate.
+
+13. **P1 — Important runner filters and accessibility details are missing.**
+
+   Add:
+
+   - Race edition/year, exact race distance, date, deadline time zone, runner residency, age, pace/qualifying constraints, application fee, fundraising liability, training geography, virtual/in-person training, and accessibility accommodations.
+   - Travel-document and residency caveats for international races.
+   - “Unknown” handling for every filter; never silently exclude incomplete listings.
+   - Units, currency-conversion timestamp, and a switch between original and estimated home currency.
+   - Keyboard-operable tables, accessible comparison semantics, reduced motion, focus management, and screen-reader announcements for filter results.
+   - Plain-language reading level and translated critical legal/financial terms before broad internationalization.
+
+14. **P1 — Inquiry handling creates avoidable PII and security exposure.**
+
+   The plan stores runner names, emails, messages, magic-link tokens, and potentially sensitive narratives without defining retention or access boundaries.
+
+   Add:
+
+   - Data minimization and message-length/content limits.
+   - Encrypted or hashed one-time tokens with expiry and rotation.
+   - Retention schedules per record type.
+   - Charity-scoped access and automatic removal after closure.
+   - Redaction tools and safe admin views.
+   - Download/export controls, access logging, and bulk-export restrictions.
+   - Account enumeration protection.
+   - Attachment prohibition at launch.
+   - Abuse reporting, blocklists, and content moderation policy.
+   - Separate consent for sharing runner details with a charity.
+
+15. **P0 architecture — A shared Supabase instance makes parallel development and Vercel previews dangerous.**
+
+   Multiple agents and preview deployments can collide on migrations, seed data, auth redirects, cron jobs, email sends, and shared records.
+
+   Fix with:
+
+   - Separate Supabase projects for production and non-production if free-tier limits permit.
+   - If not, isolated schemas or deterministic per-branch namespaces, plus a hard prohibition on preview writes to production tables.
+   - Environment identity enforced in application code and database policies.
+   - Preview email sink and disabled cron/outbound messaging.
+   - Branch-specific seed identifiers and cleanup jobs.
+   - Migration ownership by one workstream; other agents submit schema proposals against the frozen contract.
+   - Database migration checksums and a single serialized migration workflow.
+   - Production deployment approval after staging migrations and backup verification.
+
+16. **P0 architecture — “RLS everywhere” is not a design.**
+
+   The plan needs an authorization matrix before parallel agents write queries.
+
+   Specify roles and operations for anonymous runners, authenticated runners, charity members, charity owners, moderators, admins, and service jobs. Add:
+
+   - Organization membership and invitations rather than a single `owner_user_id`.
+   - Least-privilege policies per table and operation.
+   - Server-only service-role access.
+   - Tests proving cross-charity reads/writes fail.
+   - View/function security settings and explicit grants.
+   - Protection for event, inquiry, audit, and subscriber tables.
+   - Immutable or append-only audit records.
+   - A policy for public views that cannot leak email or internal evidence.
+
+17. **P0 architecture — The frozen contract will not prevent integration failure.**
+
+   Parallel agents will still disagree about route conventions, query ownership, generated clients, errors, loading states, environment variables, and component APIs.
+
+   Add an integration contract containing:
+
+   - OpenAPI or equivalent API definitions with examples.
+   - Database migration and generated-type workflow.
+   - Shared error envelope and status-code rules.
+   - Authentication/session contract.
+   - Route map, navigation ownership, and layout boundaries.
+   - Stable fixture factory rather than shared mutable seed IDs.
+   - Design tokens and shared UI primitives established before UI branches.
+   - Mock adapters so UI work does not require a live shared database.
+   - CODEOWNERS and one integration owner with authority to resolve contract changes.
+   - Merge order, contract-version checks, and compatibility rules.
+
+18. **P0 build process — GitHub API and Actions cannot be treated like a normal workstation.**
+
+   The plan names workflows but not the safe write/merge protocol. Concurrent Contents API writes are SHA-sensitive; generated scaffolds and lockfiles are high-conflict files; Actions can publish artifacts from stale commits.
+
+   Add:
+
+   - One branch per agent/workstream and no direct writes to the integration branch.
+   - Base-commit SHA pinning for every agent task.
+   - Git Data API atomic tree/commit creation for multi-file changes rather than many independent file writes.
+   - Required PR checks and merge queue.
+   - Central ownership of `package.json`, lockfile, contract files, migrations, and workflow YAML.
+   - Dependency-change request mechanism rather than parallel lockfile edits.
+   - Rebase/revalidation against the current contract before merge.
+   - Commit provenance in `STATUS.md`, including workflow run IDs and deployed SHA.
+   - Repository bootstrap verification before parallel work starts.
+   - Action permissions pinned to least privilege and third-party actions pinned to immutable commit SHAs.
+
+19. **P0 deployment — Vercel previews plus a shared backend can produce false test confidence and real side effects.**
+
+   A Playwright smoke test against a preview is not sufficient if that preview uses shared data or asynchronous deploy aliases.
+
+   Add:
+
+   - Deploy-by-commit and verify the returned deployment SHA.
+   - Unique test namespace per workflow run.
+   - No production auth callback, email, cron, or analytics side effects from previews.
+   - Seed → test → cleanup lifecycle that is safe after cancellation.
+   - Promotion of the same tested artifact where possible.
+   - Migration compatibility checks for old and new app versions during rollout.
+   - Rollback procedure for both application and schema.
+   - Synthetic tests for anonymous browse, charity authorization, inquiry submission, and stale-record hiding.
+   - Vercel/Supabase quota alarms and degraded-mode behavior.
+
+20. **P1 architecture — Several platform claims have no implementation choice or realistic free-tier analysis.**
+
+   “Rate limits,” email alerts, cron, analytics, Turnstile-less spam prevention, feeds, and OG images each consume serverless/database/email resources.
+
+   Specify:
+
+   - Email provider, verified sender domain, quotas, retries, idempotency, and dead-letter handling.
+   - Cron provider and duplicate-execution protection.
+   - Distributed rate-limit store; in-memory limits are ineffective across serverless instances.
+   - Feed generation/caching strategy and maximum record count.
+   - Bot protection escalation path; honeypots alone will not protect public inquiry endpoints.
+   - Event sampling, retention, aggregation, and PII exclusions.
+   - Free-tier capacity budget with expected daily reads, writes, emails, build minutes, and bandwidth.
+   - Degraded behavior when any quota is exhausted.
+
+21. **P1 — Success metrics do not test whether the marketplace creates value safely.**
+
+   Current metrics can all rise while runners receive stale listings and charities receive poor leads.
+
+   Add:
+
+   - Verified coverage of the official partner roster.
+   - Listing accuracy from sampled audits.
+   - Median confirmation age.
+   - Outbound application clicks and completed applications.
+   - Inquiry response time.
+   - Accepted-runner rate and filled allocations.
+   - Runner-reported stale/misleading rate.
+   - Charity update burden and retention across race editions.
+   - Email complaint/unsubscribe rates.
+   - Safety incidents and verification reversals.
+   - Guardrails: no “live” launch below a defined accuracy threshold.
+
+## Verdict
+
+**No-go for full build; conditional go for a sharply reduced validation release.**
+
+The plan is ambitious but presently overbuilt on runner-facing features and underdesigned around the product’s essential promise: verified, current, edition-specific availability. Before parallel implementation, rewrite the plan around provenance, race editions, charity authorization, application handoff, privacy, environment isolation, and a serialized GitHub-only integration protocol.
+
+A defensible first release is one race edition, manually verified inventory, explicit source/freshness labels, official outbound application links, basic filtering, reporting, and a charity confirmation flow. Comparison tools, fundraising planners, public APIs, widgets, inboxes, monetization, and broad SEO should wait until supply accuracy and runner conversion are demonstrated.

@@ -1,0 +1,842 @@
+Reading additional input from stdin...
+OpenAI Codex v0.160.0
+--------
+workdir: /private/tmp/claude-501/-Users-anchitjain/e9e7eced-91a0-436a-a97a-804513540e4e/scratchpad/plan
+model: gpt-5.6-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: low
+reasoning summaries: none
+session id: 01a10aef-31c5-7460-be25-275dfd3f0c5f
+--------
+user
+Debate round 3 of 4. Read PLAN.v3.md (overrides v1/v2 on conflicts; skim v1, v2 for context, ignore r*.out). Focus on EXECUTION: (1) propose the exact workstream split into parallel agents with file-tree ownership, dependency order, and what each must emit/consume (payload shapes) so seams do not break; (2) what is the minimal set of files I must hand-author before agents start; (3) remaining gaps in v3 (features still missing that a Steve-Yegge/Karpathy-level product thinker would add: e.g. AI features that are honest - semantic search, listing extraction from charity pages with human review, runner-fit explainers; community; mobile/PWA; notifications; race-day tools); (4) anything infeasible under free tiers or Next 16. Numbered, concrete, end with verdict.
+warning: clamping SessionEnd hook timeout to 3s in /Users/anchitjain/.codex/plugins/cache/openai-codex/codex/1.0.6/hooks/hooks.json
+2026-10-05T07:20:11.001040Z ERROR codex_rmcp_client::oauth::refresh_transaction: error=failed to refresh OAuth tokens for server supabase-anqa
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll inspect all three plan versions, treating v3 as authoritative, then turn that into a concrete agent contract and feasibility critique.
+exec
+/bin/zsh -lc 'for f in PLAN.v1.md PLAN.v2.md PLAN.v3.md; do echo "===== $f ====="; sed -n '"'1,260p' \""'$f"; done' in /private/tmp/claude-501/-Users-anchitjain/e9e7eced-91a0-436a-a97a-804513540e4e/scratchpad/plan
+ succeeded in 0ms:
+===== PLAN.v1.md =====
+# Run for Good — Plan v1
+Source: IdeaBrowser 2026-10-04 "Run for Good - Marathon Charity Platform". Thesis: NYC Marathon lottery took 240k+ applications, ~1% accepted; charity spots (670 NYRR charities, $80M raised) are the backup. Build a LIVE BOARD of every open charity spot in major marathons; runners filter by race / fundraising minimum / deadline; small charities list spots free at first (supply seeding), later charge charities $75–150 placement fee or runners a small finder fee. Start with one race + Airtable; email 50 charities; post in running subreddits after lottery results.
+
+## 0. Constraints / non-goals
+- Private GitHub repo anchitjaincfa/runforgood; NOTHING built on user's disk (Contents API / Git Data API / Actions as workstation). Subagents get an explicit DISK RULE.
+- Vercel links for UI at the end. Free tiers only. Stripe/payments = preview-only (no keys).
+- Honesty: race facts (names, cities, months) are public; fundraising minimums/deadlines/charity rosters are ILLUSTRATIVE SEED DATA, visibly labeled "Demo data — confirm with the charity". Never present invented numbers as real. We are NOT affiliated with NYRR/any race. No fabricated testimonials.
+- Not a bib marketplace: we list official charity-partner spots only; never resell bibs.
+
+## 1. Users & jobs
+1. Runner (rejected from lottery): "find me any charity spot I can still get, for a race I can run, with a fundraising minimum I can hit, before deadline X".
+2. Charity coordinator (small nonprofit): "list my unfilled spots in 5 minutes, get qualified runners, stop losing spots".
+3. Admin/curator (us): verify charities, keep data fresh, moderate.
+4. Race organizer (later): claim race page, official feed.
+
+## 2. Feature set (exhaustive)
+### Runner side
+- Home: hero, live counters (open spots, charities, races, soonest deadline), "closing soon" strip, lottery-reject CTA.
+- Board (/spots): table+card views; filters: race, city/country, month, distance (marathon/half), fundraising min (slider), deadline window, spot type (guaranteed bib / waitlist / team), cause category, charity size, "no experience needed", "has training program", "has fundraising coach", currency; sort by deadline, minimum, spots remaining, freshness; URL-synced filters; saved filter presets.
+- Spot detail: race, charity, minimum, fee, deadline, spots remaining, what's included (jersey, coaching, cheer squad), commitments, fundraising-progress benchmarks, "last confirmed N days ago" freshness badge, apply/inquire form, share, add-to-calendar (ICS), report a problem.
+- Race pages (/races/[slug]): facts, how lottery works, open-spot count, typical charity-minimum range (computed), timeline, FAQ, other ways in (time-qualifying, guaranteed entry, tours — informational only).
+- Charity pages (/charities/[slug]): mission, causes, past results (labeled), open spots across races, verification status.
+- Compare: select up to 4 spots, side-by-side (minimum, fee, deadline, perks, effective "cost to you").
+- Fundraising planner: pick spot -> weekly target, suggested ask schedule, email/text templates, shareable progress page mock.
+- "Can I afford it?" calculator: minimum + registration fee + travel optional.
+- Eligibility quiz ("Spot Finder"): 6 questions -> ranked spots with reasons.
+- Alerts: email-me when new spot matches filters / deadline in 7 days; double opt-in; unsubscribe; digest frequency.
+- Watchlist (saved spots) without account via magic link; accounts via Supabase email magic link.
+- Lottery-results mode: banner + landing page switch when a lottery drops (/after-the-lottery), pre-filled for rejected applicants.
+- Guides (SEO): "how charity marathon spots work", "fundraising minimums explained", per-race guides, glossary, FAQ; JSON-LD (Event, FAQPage, Organization); sitemap, robots, OG images.
+- Public feed: /feed.xml (RSS), /spots.ics, /api/v1/spots (JSON, rate-limited, CORS) for Reddit bots/newsletters.
+### Charity side
+- Claim/register charity: EIN-like field (format-validated only), website domain email check, status pending->verified by admin.
+- Dashboard: spots list, add/edit/pause/close spot, bulk CSV upload, spots-filled counter, inquiries inbox (status: new/contacted/accepted/declined), runner message templates, expiry reminders ("still open?" weekly nudge keeps freshness), analytics (views, saves, inquiries, conversion).
+- Free listing tier with placement-fee preview ($75–150) + "featured" upgrade (Stripe preview-only, no real charge).
+- Embed widget (iframe/JS snippet) showing their open spots on their site.
+### Admin
+- Review queue (charities, spots, reports), freshness audit (stale >14d auto-hide), duplicate detection, CSV import of spots, race CRUD, audit log, outreach tracker (50-charity email campaign CRM: contacted/replied/listed), email template previews, KPI dashboard.
+### Platform
+- Supabase Postgres schema `runforgood` (RLS everywhere), Auth magic links, Next.js 16 App Router, TypeScript, Tailwind, Vercel. Server actions validated with zod. Rate limits, honeypot+turnstile-less spam guard, GDPR-style delete/export for alert subscribers, privacy/terms, accessibility (WCAG AA), responsive, dark mode, i18n-ready currency/date formatting.
+- Observability: event table (analytics-lite), error boundary pages, health endpoint.
+- Tests: vitest (domain engine: filters, sorting, freshness, matching), Playwright smoke on Vercel preview, contract tests for API shape.
+
+## 3. Domain model
+race(id, slug, name, city, country, date, distance, lottery_open/close dates, lottery_results_date, url)
+charity(id, slug, name, mission, causes[], size, website, verified_status, owner_user_id, ein_format_ok)
+spot(id, race_id, charity_id, type, min_fundraise_cents, currency, reg_fee_cents, deadline, spots_total, spots_remaining, perks[], commitments, last_confirmed_at, status[open|paused|filled|expired], source[charity|admin|import], is_demo)
+inquiry(id, spot_id, runner_name, email, message, status), alert_subscription(id,email,filters jsonb,frequency,confirmed_at,token), saved_spot, report, event, audit_log, outreach_contact.
+
+## 4. Architecture & agent work split (file-tree ownership, frozen contract)
+- Contract package src/contract/*.ts: types, zod schemas, payload shapes, enums, demo tenant/ids.
+- W1 schema+seed+RLS (supabase/**), W2 domain engine (src/lib/engine/** pure functions + tests), W3 runner UI (src/app/(public)/**), W4 charity dashboard (src/app/charity/**), W5 admin (src/app/admin/**), W6 SEO/content/guides/API/feeds, W7 alerts/email + cron, W8 CI/infra/Playwright.
+- Integration pass: seed live data, golden e2e test, Codex review of integrated bundle.
+
+## 5. Phases
+P0 repo+scaffold+CI (Actions workstation: scaffold.yml, lockfile.yml) -> P1 contract+schema+seed+engine -> P2 parallel UI workstreams -> P3 integration + e2e -> P4 Codex review + fixes -> P5 deploy, smoke, Vercel links, docs/STATUS.md.
+
+## 6. Risks
+Stale data (mitigate: freshness badges, auto-hide, weekly nudges); trust (verification badges, report button); legal (no bib resale, disclaimers, no affiliation claims); cold-start supply (outreach CRM, free tier); fake data misuse (demo labels everywhere); spam (rate limits).
+
+## 7. Success metrics
+open spots listed, charities claimed, alerts confirmed, inquiries/spot, listing freshness %, time-to-list < 5 min.
+===== PLAN.v2.md =====
+# Run for Good — Plan v2 (supersedes v1; changes driven by Codex round 1)
+Read PLAN.v1.md for the base feature list (all v1 features REMAIN in scope, now tiered T0/T1/T2). Below are the binding changes.
+
+## A. Honesty & data model (responds to R1 #2,3,5,7,8,9)
+- RACE vs EDITION: race(id, slug, name, org) 1—N edition(id, race_id, year, date, distance, tz, lottery_open/close/results dates, official_charity_url, charity_program_url, status). Spots attach to EDITIONS.
+- Every spot carries PROVENANCE: source_type [official_roster | charity_confirmed | admin_verified | community_report | demo_seed], source_url, verified_by, verified_at, last_confirmed_at, confirmation_method. UI shows a status badge: "Confirmed by charity · 3d ago" / "Official roster listing — availability unknown" / "Unconfirmed" / "Demo". Availability is a tri-state enum {open, limited, unknown, waitlist, full, closed}; NEVER a fabricated integer. spots_remaining is optional + only shown when charity-reported.
+- Freshness SLA: >14d unconfirmed → "Stale" badge + demoted; >30d → hidden from default board (still on charity page). Deadline in edition tz with time shown.
+- DEMO QUARANTINE: demo_seed rows live behind is_demo=true; the whole public site shows a persistent banner in demo mode; demo spots are excluded from RSS/ICS/API/sitemap/JSON-LD/alerts emails/OG and noindex; demo charities have obviously-fictional names ("Demo Charity Alpha") — no real charity names are used as listings, no invented minimums attributed to real organizations. Real races/editions facts are limited to public basics (name, city, month) and marked "verify on official site".
+- Runner cost model: min_fundraise, fundraising_is_liability (guarantee vs. goal), registration_fee, deadline_to_pay, shortfall_policy (card charged / none / unknown), refund/transfer policy, deferral policy, training geography, residency/age constraints, application fee. Cost calculator shows exposure ranges and "unknown" explicitly.
+- No bib resale, no transfer facilitation. We are not an agent of any race/charity. Disclosures page: "how we make money & how ranking works": default sort = deadline soonest/freshness-verified; paid placement never changes organic rank; "Featured" is labeled "Sponsored" and separate slot (T2, preview only).
+- Compliance docs (T0): Terms, Privacy, Data retention table, Listing policy, Takedown/correction policy, Charity verification policy, CAN-SPAM/GDPR/CASL-aware email policy (double opt-in, one-click unsubscribe, physical address footer, consent log, suppression list; outreach emails are manual/draft-only in v1 — no automated cold email).
+
+## B. Product loop (R1 #1,2,4,12)
+- T0 "validation release" first (deployable alone): one featured race edition + the multi-race schema; board with filters (race/edition, deadline, minimum, availability, cause), spot detail with provenance + outbound "Apply on charity's official page" link tracked (click events), report-a-problem, alerts signup (double opt-in, email sink in preview), charity claim + confirm-still-open flow (magic link one-click "Still open / Filled / Closed"), admin queue, Terms/Privacy/Methodology pages.
+- T1: compare, calculator, spot-finder quiz, fundraising planner, race/charity pages, guides + JSON-LD, RSS/ICS/API read-only (non-demo only), charity dashboard with CSV import, inquiry inbox (with consent, retention, scoped access), outreach CRM (manual drafts), analytics dashboard, embed widget, saved filters/watchlist (magic link), after-the-lottery landing.
+- T2: Stripe preview-only placement fee/feature slots, race-organizer claim, i18n/currency conversion with timestamp, A/B hero.
+- Cold-start: supply = official public charity-partner rosters linked as "official roster (availability unknown)" entries created by admin/importer (with source URL) — honest by construction; charity confirmation upgrades the badge. Outreach CRM tracks the 50-charity campaign.
+
+## C. Security/Privacy/Authz (R1 #6,14,16)
+- Roles: anon, runner(auth), charity_member, charity_owner, moderator, admin, service. org model: charity_membership(user_id, charity_id, role) + invitation — no single owner_user_id.
+- Authorization matrix committed at docs/AUTHZ.md BEFORE UI work: per table × role × op. RLS policies auto-tested with a cross-charity negative test suite (SQL tests run via migration check + vitest against a test namespace).
+- Public data only via security-invoker views that exclude emails/tokens; tokens stored hashed (sha256) with expiry; account-enumeration-safe responses; inquiry messages capped, no attachments, retention 90d after edition close, charity-scoped access, access log, separate consent checkbox for sharing details with the charity; audit_log append-only (no update/delete grants).
+- Verification tiers: unverified → email-domain-match → admin-verified (public IRS/charity registry lookup link, human check). EIN format validation only; we state we don't guarantee.
+
+## D. Architecture & environments (R1 #15,17,20)
+- One production Supabase schema `runforgood` in the shared project (READ pgrst.db_schemas first and append; never overwrite). Preview deployments: DEMO-ONLY mode flag (env APP_ENV=preview) → read-only demo adapter, no writes to DB, email sink, cron disabled. Only production APP_ENV writes to DB. Env identity asserted at startup and in server actions.
+- Mock/fixture adapter implements the same repository interface (src/contract/repo.ts) → UI agents build against fixtures; a factory builds fixtures (no shared mutable IDs).
+- Frozen INTEGRATION CONTRACT (merged before parallel work): types+zod, repository interfaces, route map & layout ownership, error envelope {ok,error:{code,message}}, auth/session helpers, design tokens + shared UI primitives (Button, Badge, Card, Table, Field, Banner, ProvenanceBadge, FreshnessBadge), env var names, OpenAPI for /api/v1 with examples, payload shapes with golden fixtures.
+- Rate limiting: Postgres-backed token bucket table (works across serverless); honeypot + time-trap + per-IP/email buckets; escalation hook for Turnstile (T2).
+- Email: Resend if key present else logged "outbox" table (sink) — no real sends without key; idempotency key per send; Vercel Cron daily (one route, idempotent via run-lock row). Free-tier budget documented in docs/CAPACITY.md.
+- Analytics: first-party events table, sampled, no PII, 90d retention.
+
+## E. Build protocol — serialized GitHub-only (R1 #18,19)
+- P0 bootstrap serial by me: scaffold.yml (pinned create-next-app) → lockfile.yml → ci.yml (typecheck=next typegen&&tsc, lint, vitest, build; fast independent jobs) → verified green on main before any agent starts.
+- Single integration owner (me) owns package.json, lockfile, contract/**, supabase/migrations/**, .github/**. Agents propose dependency/migration changes in a requests file docs/requests/<agent>.md; I apply.
+- Each agent: own branch agent/<ws>, base SHA pinned in prompt, writes ONLY inside its file-tree prefix, pushes via Git Data API single atomic commit per batch (read HEAD → tree with base_tree → commit → PATCH ref force:false), then CI on that branch. I merge via /merges in order contract→schema→engine→UIs→admin→content, re-running CI each merge. DISK RULE paragraph in every agent prompt.
+- Deploy: Vercel project from the private repo; verify deployment SHA == merged SHA; Playwright smoke vs preview in preview mode (anonymous browse, filter, spot detail, provenance badge, report form, stale hidden, demo banner, noindex headers). Rollback = re-alias prior deployment; migrations additive only.
+- Quality gates: golden e2e across seams (seed→engine→UI payload), adversarial Codex review of integrated bundle, a11y axe check, no-demo-in-public-feeds test, tripwire tests (guard checks must assert non-empty matches).
+
+## F. Metrics & launch guardrails (R1 #21)
+Verified coverage %, median confirmation age, sampled accuracy audit, outbound-apply CTR, report rate, alert opt-in/unsub/complaint rates, charity response time. Guardrail: "live" (non-demo) mode stays OFF until ≥X verified listings and accuracy audit passes; ships in demo mode by default.
+===== PLAN.v3.md =====
+# Run for Good — Plan v3 (supersedes v1+v2 where conflicting; responds to Codex round 2)
+v1 = feature inventory (ALL features are in the delivery scope). v2 = honesty/security/build protocol (still binding). v3 below FIXES over-correction and freezes the contract.
+
+## 1. Scope correction
+Tiers T0/T1/T2 are IMPLEMENTATION WAVES, not validation gates: every v1 feature ships in the delivered build. "Live (non-demo) mode OFF" is a deploy-time flag (default demo), not a cut. Delivery acceptance: multiple races, multiple editions of one race, multiple events (distances) per edition, a charity in multiple editions, USD/GBP/EUR + different time zones, past/current/future editions.
+Feature Matrix artifact docs/FEATURES.md: one row per feature = route, actor, entry condition, happy path, empty/loading/error/unauthorized, mutations, analytics event, a11y criteria, preview behavior, acceptance test id, OWNER workstream. No feature exists without a row; CI test checks every row's route exists (tripwire: matrix must have >= N rows).
+Restored explicitly in matrix: table/card toggle; ALL filters (race, year, event/distance, location, month, cause, listing_kind, charity size, coaching, experience, currency, fundraising max, deadline window, application status); sorts (deadline, minimum, freshness, availability); saved PRESETS vs SAVED SPOTS (listings) vs WATCHLIST (alerts) as three distinct concepts; shareable fundraising progress page mock; charity message templates, expiry reminders, analytics, filled counter; admin race CRUD, duplicate resolution, audit viewer, email previews, freshness audit; health/error pages, dark mode, a11y, sitemap, robots, OG; GDPR export/delete; calendar export; report; embed config; organizer claim workflow; registration alternatives; SEO guides.
+
+## 2. Frozen domain model (naming: LISTING everywhere internally; UI copy may say "spot")
+race_series(id, slug, name, official_url) -> race_edition(id, series_id, year, start_date, tz, status[past|current|upcoming], lottery_open/close/results_at) -> race_event(id, edition_id, slug, kind[marathon|half|10k|5k|wheelchair|virtual], distance_m, date, currency) -> charity_program(id, charity_id, edition_id, official_program_url, partnership_status) -> listing(id, program_id, event_id, slug, listing_kind, min_fundraise_minor, currency, reg_fee_minor, fundraising_is_liability, shortfall_policy, deadline_at, perks[], commitments, apply_url, application_status, inventory_level, is_demo, soft_deleted_at, created_at...). Money is integer minor units + ISO currency, always. Dates ISO-8601 UTC timestamps + edition tz for display.
+Enums (separate, frozen in src/contract/enums.ts):
+- application_status = accepting|waitlist|paused|closed|filled
+- inventory_level = available|limited|unavailable|unknown
+- verification_status = unverified|source_verified|charity_confirmed|admin_verified|disputed
+- freshness_status (DERIVED, never stored) = fresh(<=14d)|aging(15-30d)|stale(>30d)|expired(deadline passed)
+- listing_kind = guaranteed_entry|application_required|interest_form|official_roster_only
+- source_type = official_roster|charity_confirmed|admin_verified|community_report|demo_seed
+- outcome = outbound_clicked|runner_reported_applied|charity_acknowledged|accepted|rejected|waitlisted|withdrawn|unknown (reported, never inferred)
+- charity verification tracks 3 independent facts: identity_verified, official_partner_verified, availability_confirmed_at.
+listing_evidence(id, listing_id, field_name, value_hash, source_type, source_url, asserted_by, observed_at, expires_at) — field-level provenance; badges derived centrally in src/lib/engine/badges.ts ONLY.
+Counters frozen (no ambiguous open_spots_count): confirmed_accepting_count, unknown_partner_count, demo_count. A official_roster_only row is "Partner listed; current applications unknown": never in "available only", never alerts, no Apply unless apply_url is a current official URL.
+
+## 3. Frozen interfaces
+- ApiResult<T> = {ok:true,data:T,meta?:{nextCursor?,requestId}} | {ok:false,error:{code:ErrorCode,message,fieldErrors?,requestId,retryable}}. ErrorCode = VALIDATION|UNAUTHENTICATED|FORBIDDEN|NOT_FOUND|CONFLICT|RATE_LIMITED|PREVIEW_SIMULATED|INTERNAL; HTTP map 400/401/403/404/409/429/200(with simulated flag)/500. Omit absent optional fields (no nulls) except DB nullable columns.
+- Canonical routes (frozen; alias redirects /spots.ics->/feeds/spots.ics, /feed.xml->/feeds/spots.xml): /, /spots, /spots/[listingSlug], /compare, /spot-finder, /fundraising-planner, /races, /races/[seriesSlug]/[year]/[eventSlug], /charities, /charities/[charitySlug], /after-the-lottery, /guides, /guides/[slug], /alerts/confirm/[token], /alerts/manage/[token], /saved, /methodology, /terms, /privacy, /report, /embed/[charitySlug], /charity/claim, /dashboard/charity/{listings, listings/[listingId], listings/new, inquiries, analytics, embed, import}, /admin/{charities,listings,reports,races,duplicates,freshness,audit,emails,outreach,kpis}, /organizer/claim, /api/v1/{listings,listings/[listingId],alerts,reports,outcomes,health,events}, /api/v1/charity-confirmations/[token], /feeds/{spots.xml,spots.ics}, /sitemap.xml, /robots.txt.
+- Filter query params (repeated, never comma-joined): race, year, event, cause, kind, applicationStatus, inventory, currency, minFundraisingMax (minor units), deadlineBefore (ISO date), month, location, size, coaching, experience, q, sort ∈ deadline_asc|minimum_asc|freshness_desc|availability, view ∈ table|cards, cursor, limit(max 50, default 20). Canonicalization in src/lib/engine/query.ts (parse+serialize round-trip tested).
+- Repository interface src/contract/repo.ts, adapters: FixtureRepo (preview+tests), SupabaseRepo (prod). Preview mutations: full zod validation, deterministic simulated success {ok:true,data,meta:{simulated:true}}, store nothing, UI shows "Preview — not submitted". Same shape in all agents' UIs via shared useMutation helper.
+- Email taxonomy: transactional (magic link, inquiry receipt, security) | service (expiry reminder, confirm request, report resolution) | subscription (alert, deadline reminder, digest) | marketing | manual_outreach(draft-only). Rules table in contract: consent required, suppression scope (global vs category; unsubscribe never blocks transactional), idempotency key, outbox row in preview? (yes, in-memory only).
+- Analytics: allowlisted event catalog + property schemas in contract; server rejects unknown props; anon session id vs actor id distinct; no email/message/token/full URL.
+- Rate limit RPC: consume_rate_limit(bucket_key_hash, action, capacity, refill_seconds, cost) -> {allowed, remaining, retry_after_seconds}; hashed keys with rotating salt; trusted proxy header = x-vercel-forwarded-for; preview uses FixtureLimiter.
+- Next.js 16 rules (contract doc): async params/searchParams/cookies/headers; proxy.ts not middleware.ts; server-only boundary (import 'server-only' in repos; lint ban in client); Server Components call repos directly, not own route handlers; cache tags namespaced `pub:*` vs `dash:*`; no cookies/headers inside cached fns; exact revalidation names table; pin next/react exact; typecheck = next typegen && tsc --noEmit.
+
+## 4. Supabase
+Schemas: runforgood_private (tokens, consent, inquiries, access_log, outbox, rate_limits, audit), runforgood_api (security_invoker views + RPCs with explicit GRANTs), runforgood_security (helper fns, not exposed). Only runforgood_api exposed: read pgrst.db_schemas, APPEND, verify superset after. Migration lint (script in CI, tripwire-tested): every table RLS enabled; every view security_invoker=true; no SECURITY DEFINER without fixed search_path; no grants to anon on private; audit_log has no UPDATE/DELETE grant and restricted SELECT; soft-deleted rows excluded in every public view. RLS pitfalls handled: membership helper is SECURITY DEFINER fn in security schema (no recursion); invitation role capped by inviter role; UPDATE policies use USING + WITH CHECK; explicit auth.uid() IS NULL handling; service key only in src/lib/server/admin-client.ts with server-only; never NEXT_PUBLIC. SQL authz tests: roles anon / runner / member-A / owner-B / moderator / admin / service × every table op, run in CI against a throwaway namespace via Supabase MCP in my integration pass.
+Env guard: write-capable iff VERCEL_ENV==='production' && SUPABASE_PROJECT_REF matches && adapter===supabase && mail transport configured; any disagreement => fail closed to FixtureRepo + read-only banner.
+
+## 5. Build protocol additions
+Ownership manifest .github/CODEOWNERS-style docs/OWNERSHIP.json; reserved integrator-only files (layout.tsx, nav, barrel exports, fixtures index, generated types, package.json, lockfile, migrations, workflows); agents request changes via append-only docs/requests/<ws>.jsonl with fixed schema {file, change, reason}. Per-agent contract-consumer test (imports contract + fixtures, runs against own module). Workflow concurrency groups, SHA-named artifacts, SHA assertions before deploy/seed/smoke. Rebase policy: when main advances, agent re-bases by re-reading HEAD and re-pushing; integrator merges by /merges in order.
+Launch guardrail numbers (executable): live mode flag requires >= 25 admin_verified/charity_confirmed listings across >= 3 editions, audit sample of 10 with >= 90% accuracy, median confirmation age <= 14d; computed in /admin/kpis and shown as pass/fail; default remains demo.
+
+codex
+I have the contract and scope map. I’m checking the few claims that depend on current Next.js and free-tier limits against official documentation; the rest of the review is architectural.
+web search: 
+web search: site:nextjs.org/docs app router Next.js 16 proxy.ts async params searchParams cookies headers cache official ...
+web search: 
+web search: site:vercel.com/docs plans hobby non-commercial personal use official ...
+codex
+1. Exact workstream split
+
+The integrator must own the contract spine. No agent should modify another agent’s prefix or “helpfully” add exports to shared barrels.
+
+### Wave 0 — serial, integrator-owned
+
+| Workstream | Owns | Emits | Consumes |
+|---|---|---|---|
+| W0 Bootstrap/contract | `package.json`, lockfile, `next.config.ts`, `tsconfig.json`, `src/contract/**`, `src/components/ui/**`, root `layout.tsx`, `proxy.ts`, fixture index, `docs/{FEATURES,AUTHZ,CAPACITY}.md`, `docs/OWNERSHIP.json`, `.github/**` | Frozen types, schemas, repository interface, route catalog, fixture scenarios, design primitives, event catalog, email policy | Nothing |
+
+Wave 0 must be green before any parallel branch is cut.
+
+### Wave 1 — parallel foundation
+
+| Workstream | Exclusive ownership | Must emit |
+|---|---|---|
+| W1 Database/authz | `supabase/**`, except integrator applies final migrations | Additive SQL proposal, generated DB-type proposal, RLS/authz tests, public-view contract tests |
+| W2 Domain engine | `src/lib/engine/**`, `tests/engine/**` | Search/filter/sort, query canonicalization, badges, freshness, money/time formatting, eligibility ranking, cost exposure, KPIs |
+| W3 Repository adapters | `src/lib/repos/**`, `src/lib/server/**`, `tests/repos/**` | `FixtureRepo`, `SupabaseRepo`, environment-selected factory, cache tags, limiter implementations |
+| W4 App shell/system UI | `src/components/system/**`, `src/components/listings/**`, `src/app/error.tsx`, `src/app/not-found.tsx` | Header/footer/nav proposals, consent and preview banners, listing cards/table/filter controls, loading/error/empty states |
+
+Dependency: W1–W4 consume only the W0 contract and golden fixtures. They may request contract changes through `docs/requests/<ws>.jsonl`; they do not edit contracts directly.
+
+### Wave 2 — parallel user surfaces
+
+| Workstream | Exclusive ownership | Routes/features |
+|---|---|---|
+| W5 Discovery | `src/app/(public)/spots/**`, `races/**`, `charities/**`, `compare/**`, `saved/**` | Board, all filters/sorts, table/cards, detail, compare, presets, saved listings, race/charity pages |
+| W6 Runner guidance | `src/app/(public)/spot-finder/**`, `fundraising-planner/**`, `after-the-lottery/**`, `report/**` | Finder, fit explanations, affordability/exposure calculator, planner, progress-page mock, report flow, calendar/share |
+| W7 Charity workspace | `src/app/dashboard/charity/**`, `src/app/charity/claim/**`, `src/app/embed/**` | CRUD, confirmation flow UI, import, inquiries, analytics, message templates, filled counter, embed configuration |
+| W8 Admin/organizer | `src/app/admin/**`, `src/app/organizer/**` | Review queues, race CRUD, duplicates, freshness, audit, emails, outreach, KPIs, organizer claim |
+
+Dependencies: W5–W8 consume the merged W1–W4 outputs. They cannot invent repo methods or payload fields.
+
+### Wave 3 — parallel delivery surfaces
+
+| Workstream | Exclusive ownership | Routes/features |
+|---|---|---|
+| W9 API/mutations | `src/app/api/**`, `src/lib/actions/**` | Public API, alerts, reports, outcomes, health, confirmation endpoints, idempotency and rate-limit wiring |
+| W10 Email/jobs | `src/lib/email/**`, `src/lib/jobs/**`, `src/app/api/cron/**`, email templates | Confirmation, alerts, deadline reminders, expiry nudges, suppression, outbox, daily dispatcher |
+| W11 Content/SEO/PWA | `src/app/(content)/**`, `src/app/feeds/**`, metadata files, `public/**` | Guides, policy pages, JSON-LD, feeds, sitemap, robots, OG, manifest, offline shell |
+| W12 Acceptance | `tests/e2e/**`, `tests/contract/**`, `tests/a11y/**`, `scripts/verify-*.ts` | Feature-matrix tripwire, Playwright journeys, demo-leak tests, axe checks, API/OpenAPI tests |
+
+Dependency: W9–W12 start only after W5–W8 merge, because their purpose is to verify and expose actual integrated behavior rather than parallel imagined behavior.
+
+### Integration order
+
+Use this merge order:
+
+1. W0 contract/scaffold
+2. W1 database
+3. W2 engine
+4. W3 adapters
+5. W4 system UI
+6. W5 discovery
+7. W6 runner guidance
+8. W7 charity workspace
+9. W8 admin
+10. W9 API
+11. W10 email/jobs
+12. W11 content/SEO/PWA
+13. W12 acceptance
+14. Integrator seam repair, security review, deployment smoke
+
+Within a wave, branches may run concurrently, but merges remain serialized with CI after every merge.
+
+2. Frozen payloads every agent must emit and consume
+
+Avoid passing database rows into UI. The contract should expose explicit read models:
+
+```ts
+type ListingSummary = {
+  id: ListingId
+  slug: string
+  race: {
+    seriesSlug: string
+    name: string
+    year: number
+    eventSlug: string
+    eventKind: RaceEventKind
+    city: string
+    countryCode: string
+    startAt: string
+    timezone: string
+  }
+  charity: {
+    slug: string
+    name: string
+    size: CharitySize
+    causes: Cause[]
+  }
+  listingKind: ListingKind
+  applicationStatus: ApplicationStatus
+  inventoryLevel: InventoryLevel
+  money: {
+    currency: Currency
+    minimumMinor?: number
+    registrationFeeMinor?: number
+    fundraisingIsLiability?: boolean
+  }
+  deadlineAt?: string
+  capabilities: {
+    coaching: boolean
+    experienceRequired: boolean
+  }
+  trust: {
+    verificationStatus: VerificationStatus
+    freshnessStatus: FreshnessStatus
+    label: string
+    lastConfirmedAt?: string
+  }
+  isDemo: boolean
+}
+```
+
+```ts
+type ListingDetail = ListingSummary & {
+  charityMission: string
+  perks: string[]
+  commitments: string[]
+  policies: {
+    shortfall?: ShortfallPolicy
+    refund?: string
+    transfer?: string
+    deferral?: string
+  }
+  constraints: {
+    minimumAge?: number
+    residency?: string[]
+    trainingGeography?: string[]
+  }
+  application: {
+    applyUrl?: string
+    applyAllowed: boolean
+    blockedReason?: string
+  }
+  evidence: EvidenceView[]
+}
+```
+
+Every list method should return the same cursor envelope:
+
+```ts
+type Page<T> = {
+  items: T[]
+  nextCursor?: string
+  totalEstimate?: number
+}
+```
+
+Repository methods should be task-oriented, not generic CRUD:
+
+```ts
+interface PublicListingsRepo {
+  searchListings(query: ListingQuery): Promise<ApiResult<Page<ListingSummary>>>
+  getListing(slug: string): Promise<ApiResult<ListingDetail>>
+  compareListings(ids: ListingId[]): Promise<ApiResult<ListingDetail[]>>
+  listRacePage(input: RacePageQuery): Promise<ApiResult<RacePageView>>
+  listCharityPage(slug: string): Promise<ApiResult<CharityPageView>>
+}
+```
+
+Mutation commands need separate schemas:
+
+```ts
+type CreateAlertCommand = {
+  email: string
+  query: ListingQuery
+  frequency: AlertFrequency
+  consent: {
+    policyVersion: string
+    acceptedAt: string
+  }
+}
+
+type ReportListingCommand = {
+  listingId: ListingId
+  reason: ReportReason
+  details?: string
+  reporterEmail?: string
+}
+
+type ConfirmListingCommand = {
+  token: string
+  status: "still_accepting" | "filled" | "closed"
+  inventoryLevel?: InventoryLevel
+  deadlineAt?: string
+}
+```
+
+Each agent must provide:
+
+- A contract-consumer test using golden fixtures.
+- Loading, empty, error, unauthorized and preview-simulated tests.
+- Its feature-matrix acceptance IDs.
+- Its analytics calls using only allowlisted events.
+- A JSONL request for every shared-file change.
+- No new enum, dependency, environment variable, route or analytics property outside W0.
+
+Golden fixture scenarios should include at least: fresh confirmed listing, aging limited listing, stale hidden listing, roster-only unknown listing, disputed listing, expired listing, demo listing, multi-currency pair, DST-boundary deadline and cross-charity unauthorized access.
+
+3. Minimal files to hand-author before agents start
+
+“Minimal” here is still substantial because these are the only defenses against agents implementing mutually incompatible products.
+
+1. Project and CI spine:
+
+   - `package.json`
+   - lockfile
+   - `tsconfig.json`
+   - `next.config.ts`
+   - `eslint.config.*`
+   - `.github/workflows/ci.yml`
+   - `.github/workflows/scaffold.yml`
+   - `.github/workflows/lockfile.yml`
+
+2. Contract:
+
+   - `src/contract/enums.ts`
+   - `src/contract/ids.ts`
+   - `src/contract/models.ts`
+   - `src/contract/read-models.ts`
+   - `src/contract/commands.ts`
+   - `src/contract/query.ts`
+   - `src/contract/result.ts`
+   - `src/contract/repo.ts`
+   - `src/contract/routes.ts`
+   - `src/contract/analytics.ts`
+   - `src/contract/email.ts`
+   - `src/contract/env.ts`
+
+3. Seam fixtures:
+
+   - `src/fixtures/scenarios.ts`
+   - `src/fixtures/index.ts`
+   - `tests/contract/golden-fixtures.test.ts`
+
+4. Ownership and acceptance:
+
+   - `docs/OWNERSHIP.json`
+   - `docs/FEATURES.md`
+   - `docs/AUTHZ.md`
+   - `docs/CAPACITY.md`
+   - `docs/requests/schema.json`
+   - `docs/architecture/cache-tags.md`
+
+5. Shared shell:
+
+   - `src/app/layout.tsx`
+   - `src/app/globals.css`
+   - `src/proxy.ts`
+   - `src/components/ui/{button,badge,card,table,field,banner}.tsx`
+   - `src/lib/env.ts`
+
+6. Initial database boundary:
+
+   - One baseline migration defining schemas, extensions and roles.
+   - A migration lint script.
+   - Do not hand-author the full application schema before W1; have W1 propose it and let the integrator apply it.
+
+The critical artifact is `docs/FEATURES.md`. Because v3 makes it normative, it cannot be delegated piecemeal. If agents begin before its rows, acceptance IDs and owners exist, scope will silently disappear.
+
+4. Remaining product gaps in v3
+
+1. Honest hybrid search. `q` exists, but its semantics do not. Add keyword + semantic search over charity mission, causes, commitments and training support. Return “Why this matched” using quoted structured fields—not generated claims. Embeddings need model/version/source hashes and re-embedding status.
+
+2. Assisted listing extraction. Accept an official charity-program URL, fetch/extract candidate fields, attach a source excerpt and confidence per field, then require human approval before publication. Never let an LLM set `charity_confirmed` or `admin_verified`. Store extraction run, parser/model version and source snapshot hash.
+
+3. Runner-fit explanations. The finder should emit deterministic reason codes such as `WITHIN_BUDGET`, `DEADLINE_RISK`, `GEOGRAPHY_MISMATCH`, `LIABILITY_UNKNOWN`. An LLM may rewrite these in friendly language, but it must not rank listings or invent suitability.
+
+4. Intake triage. A coordinator should be able to paste a URL or upload a CSV and see an exception queue: changed minimum, missing deadline, conflicting currency, likely duplicate, inaccessible source. This is more valuable to the marketplace than a generic chatbot.
+
+5. Community confirmation. Add signed-in “I contacted them” and “applications appear open/closed” reports, reputation-weighted but never auto-promoted to verified. Show aggregate signals separately from official evidence.
+
+6. Outcome loop. Record whether a runner applied, received a response and was accepted. Ask charities to reconcile outcomes. Without this, matching quality and marketplace value cannot be measured.
+
+7. Supply-change detection. Periodically hash monitored source pages and create a review task when relevant text changes. This should refresh evidence, not automatically change listing status.
+
+8. Real saved-search/watchlist model. The plan distinguishes concepts in prose but lacks the data model, notification deduplication, quiet hours, timezone, channel preferences and “why you received this” audit trail.
+
+9. PWA/mobile. Add installable manifest, mobile filter drawer, offline saved listing/detail snapshots and share-target support. Do not promise broad offline mutation support.
+
+10. Web push. Treat as optional and consented. Email remains canonical because iOS notification permissions and PWA installation introduce friction. Add per-channel suppression and notification history.
+
+11. Race-day tools. A lightweight runner card could contain charity contact, meetup location, start-wave notes, fundraising status and emergency links. Do not build live tracking, medical advice, participant location sharing or unofficial race alerts in the initial product.
+
+12. Trust operations. Add an evidence-conflict queue, source-domain allowlist, source robots/terms check, takedown SLA, reviewer notes and a full badge decision trace. The present evidence table alone does not define review operations.
+
+13. Geographic discovery. Location needs a normalized model—country, region, city and optional coordinates—not one free-form filter. Otherwise “London,” “Greater London” and “UK” produce fragile matching.
+
+14. Accessibility beyond criteria columns. Define keyboard behavior for the filter drawer/table, live-region announcements after filtering, chart alternatives, reduced-motion behavior and screen-reader wording for verification badges.
+
+15. Product focus. v3 still treats all v1 ideas as equal. The durable loop is:
+
+   `source discovered → human verified → runner matched → outbound application → outcome reported → listing refreshed`
+
+   Compare, planner, CRM, race-day tools and AI copy are secondary until that loop works.
+
+5. Infeasible or unsafe assumptions
+
+1. Vercel Hobby cannot host the intended commercial product. It is restricted to personal, non-commercial use. Charging placement fees, sponsored listings or operating for business benefit requires a paid deployment plan or another host. This is a policy problem, not a technical limit. [Vercel Hobby documentation](https://vercel.com/docs/plans/hobby)
+
+2. A private repository under a GitHub organization cannot be connected to a Vercel Hobby team. The plan must specify that the repo is user-owned or budget for an eligible paid setup. [Vercel limits](https://vercel.com/docs/limits)
+
+3. Daily cron is feasible; precise alerts are not. Hobby cron can run only once per day and may execute within an approximately one-hour window. “Deadline in seven days” digests are fine; real-time new-listing alerts and time-critical race-day notifications are not. [Vercel cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing)
+
+4. Resend’s free tier is a launch/demo allowance, not a dependable multi-channel notification system: currently 3,000 emails/month and 100/day. Magic links, alerts, reminders and receipts all share that budget. Priority ordering and a hard send cap are mandatory. [Resend pricing](https://resend.com/pricing)
+
+5. Supabase Free has no branching, automatic backups or PITR, and a project may pause after inactivity. A production marketplace holding inquiry PII should not describe this as production-grade recovery. Free is acceptable for preview/validation; launch needs an explicit backup/restore procedure or paid plan. The free database quota is 500 MB. [Supabase pricing](https://supabase.com/pricing), [Supabase billing docs](https://supabase.com/docs/guides/platform/billing-on-supabase)
+
+6. The proposed “throwaway namespace via Supabase MCP” is not equivalent to an isolated database. Extension state, auth roles, exposed-schema configuration and grants can leak across namespaces. Run SQL authorization tests in a disposable local Supabase/Postgres instance in CI, then perform a smaller production-schema verification.
+
+7. Semantic storage is technically feasible with Supabase `pgvector`, but embedding generation is not inherently free. Use local/open-source embeddings during ingestion or establish a strict external-model budget and cache by normalized text hash. [Supabase semantic-search documentation](https://supabase.com/docs/guides/ai/semantic-search)
+
+8. Automated extraction from arbitrary charity pages is not reliably feasible inside a request/response function. Pages may require JavaScript, block bots, change markup or forbid scraping. Use queued/manual ingestion, respect source terms and robots guidance, and degrade to “link for human review.”
+
+9. Next.js 16 assumptions are mostly correct: request APIs are async and `proxy.ts` replaces `middleware.ts`. However, Proxy is not an authorization layer and is unsuitable for slow session/data checks; authorization must remain in repositories, server actions and RLS. [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16), [Proxy guidance](https://nextjs.org/docs/app/getting-started/proxy)
+
+10. “Every v1 feature ships” is infeasible as a single dependable agent build if “ships” means production-complete. It includes a two-sided marketplace, CRM, moderation, auth, email compliance, analytics, embeds, public API, SEO, PWA-like behavior and security testing. Agents can create the breadth, but human integration and product QA will dominate. Define acceptance per wave even if all waves remain contractually in scope.
+
+11. Currency conversion should not be presented as part of affordability unless an exchange-rate provider, update cadence and stale-rate policy are selected. Otherwise compare native currency amounts and let runners choose a display-rate estimate clearly marked as non-binding.
+
+12. Public ICS cannot safely imply availability. Calendar entries should represent deadlines or race dates and retain provenance language; never create an event titled “confirmed spot” from roster-only data.
+
+6. Verdict
+
+v3 is much stronger on naming, provenance, security and Next.js seams, but it is not yet ready for parallel implementation.
+
+Before starting agents, freeze the read models and command payloads, author the complete feature matrix, define normalized location plus saved-search/community/outcome models, and replace the “all agents at once” notion with the four dependency waves above. Most importantly, resolve the Vercel Hobby commercial-use conflict and downgrade real-time notification/extraction promises to review-driven, asynchronous behavior.
+
+With those changes: **approve for phased execution**. Without them: **expect a visually broad demo with broken seams, untestable feature completeness and a hosting model that cannot legally support the planned monetization.**
+hook: Stop
+hook: Stop Completed
+tokens used
+26,923
+1. Exact workstream split
+
+The integrator must own the contract spine. No agent should modify another agent’s prefix or “helpfully” add exports to shared barrels.
+
+### Wave 0 — serial, integrator-owned
+
+| Workstream | Owns | Emits | Consumes |
+|---|---|---|---|
+| W0 Bootstrap/contract | `package.json`, lockfile, `next.config.ts`, `tsconfig.json`, `src/contract/**`, `src/components/ui/**`, root `layout.tsx`, `proxy.ts`, fixture index, `docs/{FEATURES,AUTHZ,CAPACITY}.md`, `docs/OWNERSHIP.json`, `.github/**` | Frozen types, schemas, repository interface, route catalog, fixture scenarios, design primitives, event catalog, email policy | Nothing |
+
+Wave 0 must be green before any parallel branch is cut.
+
+### Wave 1 — parallel foundation
+
+| Workstream | Exclusive ownership | Must emit |
+|---|---|---|
+| W1 Database/authz | `supabase/**`, except integrator applies final migrations | Additive SQL proposal, generated DB-type proposal, RLS/authz tests, public-view contract tests |
+| W2 Domain engine | `src/lib/engine/**`, `tests/engine/**` | Search/filter/sort, query canonicalization, badges, freshness, money/time formatting, eligibility ranking, cost exposure, KPIs |
+| W3 Repository adapters | `src/lib/repos/**`, `src/lib/server/**`, `tests/repos/**` | `FixtureRepo`, `SupabaseRepo`, environment-selected factory, cache tags, limiter implementations |
+| W4 App shell/system UI | `src/components/system/**`, `src/components/listings/**`, `src/app/error.tsx`, `src/app/not-found.tsx` | Header/footer/nav proposals, consent and preview banners, listing cards/table/filter controls, loading/error/empty states |
+
+Dependency: W1–W4 consume only the W0 contract and golden fixtures. They may request contract changes through `docs/requests/<ws>.jsonl`; they do not edit contracts directly.
+
+### Wave 2 — parallel user surfaces
+
+| Workstream | Exclusive ownership | Routes/features |
+|---|---|---|
+| W5 Discovery | `src/app/(public)/spots/**`, `races/**`, `charities/**`, `compare/**`, `saved/**` | Board, all filters/sorts, table/cards, detail, compare, presets, saved listings, race/charity pages |
+| W6 Runner guidance | `src/app/(public)/spot-finder/**`, `fundraising-planner/**`, `after-the-lottery/**`, `report/**` | Finder, fit explanations, affordability/exposure calculator, planner, progress-page mock, report flow, calendar/share |
+| W7 Charity workspace | `src/app/dashboard/charity/**`, `src/app/charity/claim/**`, `src/app/embed/**` | CRUD, confirmation flow UI, import, inquiries, analytics, message templates, filled counter, embed configuration |
+| W8 Admin/organizer | `src/app/admin/**`, `src/app/organizer/**` | Review queues, race CRUD, duplicates, freshness, audit, emails, outreach, KPIs, organizer claim |
+
+Dependencies: W5–W8 consume the merged W1–W4 outputs. They cannot invent repo methods or payload fields.
+
+### Wave 3 — parallel delivery surfaces
+
+| Workstream | Exclusive ownership | Routes/features |
+|---|---|---|
+| W9 API/mutations | `src/app/api/**`, `src/lib/actions/**` | Public API, alerts, reports, outcomes, health, confirmation endpoints, idempotency and rate-limit wiring |
+| W10 Email/jobs | `src/lib/email/**`, `src/lib/jobs/**`, `src/app/api/cron/**`, email templates | Confirmation, alerts, deadline reminders, expiry nudges, suppression, outbox, daily dispatcher |
+| W11 Content/SEO/PWA | `src/app/(content)/**`, `src/app/feeds/**`, metadata files, `public/**` | Guides, policy pages, JSON-LD, feeds, sitemap, robots, OG, manifest, offline shell |
+| W12 Acceptance | `tests/e2e/**`, `tests/contract/**`, `tests/a11y/**`, `scripts/verify-*.ts` | Feature-matrix tripwire, Playwright journeys, demo-leak tests, axe checks, API/OpenAPI tests |
+
+Dependency: W9–W12 start only after W5–W8 merge, because their purpose is to verify and expose actual integrated behavior rather than parallel imagined behavior.
+
+### Integration order
+
+Use this merge order:
+
+1. W0 contract/scaffold
+2. W1 database
+3. W2 engine
+4. W3 adapters
+5. W4 system UI
+6. W5 discovery
+7. W6 runner guidance
+8. W7 charity workspace
+9. W8 admin
+10. W9 API
+11. W10 email/jobs
+12. W11 content/SEO/PWA
+13. W12 acceptance
+14. Integrator seam repair, security review, deployment smoke
+
+Within a wave, branches may run concurrently, but merges remain serialized with CI after every merge.
+
+2. Frozen payloads every agent must emit and consume
+
+Avoid passing database rows into UI. The contract should expose explicit read models:
+
+```ts
+type ListingSummary = {
+  id: ListingId
+  slug: string
+  race: {
+    seriesSlug: string
+    name: string
+    year: number
+    eventSlug: string
+    eventKind: RaceEventKind
+    city: string
+    countryCode: string
+    startAt: string
+    timezone: string
+  }
+  charity: {
+    slug: string
+    name: string
+    size: CharitySize
+    causes: Cause[]
+  }
+  listingKind: ListingKind
+  applicationStatus: ApplicationStatus
+  inventoryLevel: InventoryLevel
+  money: {
+    currency: Currency
+    minimumMinor?: number
+    registrationFeeMinor?: number
+    fundraisingIsLiability?: boolean
+  }
+  deadlineAt?: string
+  capabilities: {
+    coaching: boolean
+    experienceRequired: boolean
+  }
+  trust: {
+    verificationStatus: VerificationStatus
+    freshnessStatus: FreshnessStatus
+    label: string
+    lastConfirmedAt?: string
+  }
+  isDemo: boolean
+}
+```
+
+```ts
+type ListingDetail = ListingSummary & {
+  charityMission: string
+  perks: string[]
+  commitments: string[]
+  policies: {
+    shortfall?: ShortfallPolicy
+    refund?: string
+    transfer?: string
+    deferral?: string
+  }
+  constraints: {
+    minimumAge?: number
+    residency?: string[]
+    trainingGeography?: string[]
+  }
+  application: {
+    applyUrl?: string
+    applyAllowed: boolean
+    blockedReason?: string
+  }
+  evidence: EvidenceView[]
+}
+```
+
+Every list method should return the same cursor envelope:
+
+```ts
+type Page<T> = {
+  items: T[]
+  nextCursor?: string
+  totalEstimate?: number
+}
+```
+
+Repository methods should be task-oriented, not generic CRUD:
+
+```ts
+interface PublicListingsRepo {
+  searchListings(query: ListingQuery): Promise<ApiResult<Page<ListingSummary>>>
+  getListing(slug: string): Promise<ApiResult<ListingDetail>>
+  compareListings(ids: ListingId[]): Promise<ApiResult<ListingDetail[]>>
+  listRacePage(input: RacePageQuery): Promise<ApiResult<RacePageView>>
+  listCharityPage(slug: string): Promise<ApiResult<CharityPageView>>
+}
+```
+
+Mutation commands need separate schemas:
+
+```ts
+type CreateAlertCommand = {
+  email: string
+  query: ListingQuery
+  frequency: AlertFrequency
+  consent: {
+    policyVersion: string
+    acceptedAt: string
+  }
+}
+
+type ReportListingCommand = {
+  listingId: ListingId
+  reason: ReportReason
+  details?: string
+  reporterEmail?: string
+}
+
+type ConfirmListingCommand = {
+  token: string
+  status: "still_accepting" | "filled" | "closed"
+  inventoryLevel?: InventoryLevel
+  deadlineAt?: string
+}
+```
+
+Each agent must provide:
+
+- A contract-consumer test using golden fixtures.
+- Loading, empty, error, unauthorized and preview-simulated tests.
+- Its feature-matrix acceptance IDs.
+- Its analytics calls using only allowlisted events.
+- A JSONL request for every shared-file change.
+- No new enum, dependency, environment variable, route or analytics property outside W0.
+
+Golden fixture scenarios should include at least: fresh confirmed listing, aging limited listing, stale hidden listing, roster-only unknown listing, disputed listing, expired listing, demo listing, multi-currency pair, DST-boundary deadline and cross-charity unauthorized access.
+
+3. Minimal files to hand-author before agents start
+
+“Minimal” here is still substantial because these are the only defenses against agents implementing mutually incompatible products.
+
+1. Project and CI spine:
+
+   - `package.json`
+   - lockfile
+   - `tsconfig.json`
+   - `next.config.ts`
+   - `eslint.config.*`
+   - `.github/workflows/ci.yml`
+   - `.github/workflows/scaffold.yml`
+   - `.github/workflows/lockfile.yml`
+
+2. Contract:
+
+   - `src/contract/enums.ts`
+   - `src/contract/ids.ts`
+   - `src/contract/models.ts`
+   - `src/contract/read-models.ts`
+   - `src/contract/commands.ts`
+   - `src/contract/query.ts`
+   - `src/contract/result.ts`
+   - `src/contract/repo.ts`
+   - `src/contract/routes.ts`
+   - `src/contract/analytics.ts`
+   - `src/contract/email.ts`
+   - `src/contract/env.ts`
+
+3. Seam fixtures:
+
+   - `src/fixtures/scenarios.ts`
+   - `src/fixtures/index.ts`
+   - `tests/contract/golden-fixtures.test.ts`
+
+4. Ownership and acceptance:
+
+   - `docs/OWNERSHIP.json`
+   - `docs/FEATURES.md`
+   - `docs/AUTHZ.md`
+   - `docs/CAPACITY.md`
+   - `docs/requests/schema.json`
+   - `docs/architecture/cache-tags.md`
+
+5. Shared shell:
+
+   - `src/app/layout.tsx`
+   - `src/app/globals.css`
+   - `src/proxy.ts`
+   - `src/components/ui/{button,badge,card,table,field,banner}.tsx`
+   - `src/lib/env.ts`
+
+6. Initial database boundary:
+
+   - One baseline migration defining schemas, extensions and roles.
+   - A migration lint script.
+   - Do not hand-author the full application schema before W1; have W1 propose it and let the integrator apply it.
+
+The critical artifact is `docs/FEATURES.md`. Because v3 makes it normative, it cannot be delegated piecemeal. If agents begin before its rows, acceptance IDs and owners exist, scope will silently disappear.
+
+4. Remaining product gaps in v3
+
+1. Honest hybrid search. `q` exists, but its semantics do not. Add keyword + semantic search over charity mission, causes, commitments and training support. Return “Why this matched” using quoted structured fields—not generated claims. Embeddings need model/version/source hashes and re-embedding status.
+
+2. Assisted listing extraction. Accept an official charity-program URL, fetch/extract candidate fields, attach a source excerpt and confidence per field, then require human approval before publication. Never let an LLM set `charity_confirmed` or `admin_verified`. Store extraction run, parser/model version and source snapshot hash.
+
+3. Runner-fit explanations. The finder should emit deterministic reason codes such as `WITHIN_BUDGET`, `DEADLINE_RISK`, `GEOGRAPHY_MISMATCH`, `LIABILITY_UNKNOWN`. An LLM may rewrite these in friendly language, but it must not rank listings or invent suitability.
+
+4. Intake triage. A coordinator should be able to paste a URL or upload a CSV and see an exception queue: changed minimum, missing deadline, conflicting currency, likely duplicate, inaccessible source. This is more valuable to the marketplace than a generic chatbot.
+
+5. Community confirmation. Add signed-in “I contacted them” and “applications appear open/closed” reports, reputation-weighted but never auto-promoted to verified. Show aggregate signals separately from official evidence.
+
+6. Outcome loop. Record whether a runner applied, received a response and was accepted. Ask charities to reconcile outcomes. Without this, matching quality and marketplace value cannot be measured.
+
+7. Supply-change detection. Periodically hash monitored source pages and create a review task when relevant text changes. This should refresh evidence, not automatically change listing status.
+
+8. Real saved-search/watchlist model. The plan distinguishes concepts in prose but lacks the data model, notification deduplication, quiet hours, timezone, channel preferences and “why you received this” audit trail.
+
+9. PWA/mobile. Add installable manifest, mobile filter drawer, offline saved listing/detail snapshots and share-target support. Do not promise broad offline mutation support.
+
+10. Web push. Treat as optional and consented. Email remains canonical because iOS notification permissions and PWA installation introduce friction. Add per-channel suppression and notification history.
+
+11. Race-day tools. A lightweight runner card could contain charity contact, meetup location, start-wave notes, fundraising status and emergency links. Do not build live tracking, medical advice, participant location sharing or unofficial race alerts in the initial product.
+
+12. Trust operations. Add an evidence-conflict queue, source-domain allowlist, source robots/terms check, takedown SLA, reviewer notes and a full badge decision trace. The present evidence table alone does not define review operations.
+
+13. Geographic discovery. Location needs a normalized model—country, region, city and optional coordinates—not one free-form filter. Otherwise “London,” “Greater London” and “UK” produce fragile matching.
+
+14. Accessibility beyond criteria columns. Define keyboard behavior for the filter drawer/table, live-region announcements after filtering, chart alternatives, reduced-motion behavior and screen-reader wording for verification badges.
+
+15. Product focus. v3 still treats all v1 ideas as equal. The durable loop is:
+
+   `source discovered → human verified → runner matched → outbound application → outcome reported → listing refreshed`
+
+   Compare, planner, CRM, race-day tools and AI copy are secondary until that loop works.
+
+5. Infeasible or unsafe assumptions
+
+1. Vercel Hobby cannot host the intended commercial product. It is restricted to personal, non-commercial use. Charging placement fees, sponsored listings or operating for business benefit requires a paid deployment plan or another host. This is a policy problem, not a technical limit. [Vercel Hobby documentation](https://vercel.com/docs/plans/hobby)
+
+2. A private repository under a GitHub organization cannot be connected to a Vercel Hobby team. The plan must specify that the repo is user-owned or budget for an eligible paid setup. [Vercel limits](https://vercel.com/docs/limits)
+
+3. Daily cron is feasible; precise alerts are not. Hobby cron can run only once per day and may execute within an approximately one-hour window. “Deadline in seven days” digests are fine; real-time new-listing alerts and time-critical race-day notifications are not. [Vercel cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing)
+
+4. Resend’s free tier is a launch/demo allowance, not a dependable multi-channel notification system: currently 3,000 emails/month and 100/day. Magic links, alerts, reminders and receipts all share that budget. Priority ordering and a hard send cap are mandatory. [Resend pricing](https://resend.com/pricing)
+
+5. Supabase Free has no branching, automatic backups or PITR, and a project may pause after inactivity. A production marketplace holding inquiry PII should not describe this as production-grade recovery. Free is acceptable for preview/validation; launch needs an explicit backup/restore procedure or paid plan. The free database quota is 500 MB. [Supabase pricing](https://supabase.com/pricing), [Supabase billing docs](https://supabase.com/docs/guides/platform/billing-on-supabase)
+
+6. The proposed “throwaway namespace via Supabase MCP” is not equivalent to an isolated database. Extension state, auth roles, exposed-schema configuration and grants can leak across namespaces. Run SQL authorization tests in a disposable local Supabase/Postgres instance in CI, then perform a smaller production-schema verification.
+
+7. Semantic storage is technically feasible with Supabase `pgvector`, but embedding generation is not inherently free. Use local/open-source embeddings during ingestion or establish a strict external-model budget and cache by normalized text hash. [Supabase semantic-search documentation](https://supabase.com/docs/guides/ai/semantic-search)
+
+8. Automated extraction from arbitrary charity pages is not reliably feasible inside a request/response function. Pages may require JavaScript, block bots, change markup or forbid scraping. Use queued/manual ingestion, respect source terms and robots guidance, and degrade to “link for human review.”
+
+9. Next.js 16 assumptions are mostly correct: request APIs are async and `proxy.ts` replaces `middleware.ts`. However, Proxy is not an authorization layer and is unsuitable for slow session/data checks; authorization must remain in repositories, server actions and RLS. [Next.js 16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16), [Proxy guidance](https://nextjs.org/docs/app/getting-started/proxy)
+
+10. “Every v1 feature ships” is infeasible as a single dependable agent build if “ships” means production-complete. It includes a two-sided marketplace, CRM, moderation, auth, email compliance, analytics, embeds, public API, SEO, PWA-like behavior and security testing. Agents can create the breadth, but human integration and product QA will dominate. Define acceptance per wave even if all waves remain contractually in scope.
+
+11. Currency conversion should not be presented as part of affordability unless an exchange-rate provider, update cadence and stale-rate policy are selected. Otherwise compare native currency amounts and let runners choose a display-rate estimate clearly marked as non-binding.
+
+12. Public ICS cannot safely imply availability. Calendar entries should represent deadlines or race dates and retain provenance language; never create an event titled “confirmed spot” from roster-only data.
+
+6. Verdict
+
+v3 is much stronger on naming, provenance, security and Next.js seams, but it is not yet ready for parallel implementation.
+
+Before starting agents, freeze the read models and command payloads, author the complete feature matrix, define normalized location plus saved-search/community/outcome models, and replace the “all agents at once” notion with the four dependency waves above. Most importantly, resolve the Vercel Hobby commercial-use conflict and downgrade real-time notification/extraction promises to review-driven, asynchronous behavior.
+
+With those changes: **approve for phased execution**. Without them: **expect a visually broad demo with broken seams, untestable feature completeness and a hosting model that cannot legally support the planned monetization.**
