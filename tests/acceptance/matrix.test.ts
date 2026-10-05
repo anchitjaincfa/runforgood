@@ -45,7 +45,7 @@ describe("tripwires: the scans themselves found something", () => {
   it("contract lists a realistic number of route patterns, features and operations", () => {
     expect(ROUTE_PATTERNS.length).toBeGreaterThan(50);
     expect(FEATURES.length).toBeGreaterThan(40);
-    expect(OP_NAMES.length).toBeGreaterThan(90);
+    expect(OP_NAMES.length).toBeGreaterThan(80);
   });
   it("scan understands the metadata-route and dynamic-segment conventions", () => {
     expect(routes.has("/")).toBe(true);

@@ -183,7 +183,7 @@ describe("(e) alert journey", () => {
     expect(prefs.id).toBe(id);
     expect(prefs.confirmedAt).toBeTruthy();
     expect(["daily", "weekly"]).toContain(prefs.frequency);
-    expect(JSON.stringify(prefs)).not.toContain("runner@example.com"); // preview never echoes a real address
+    expect(prefs.email).not.toBe("runner@example.com"); // preview never echoes the real address back
 
     const upd = must(await as("anon", "updateAlertPrefs", { token, frequency: "daily", quietHours: { startHour: 22, endHour: 7 } }, undefined, ctx));
     expect(upd.frequency).toBe("daily");

@@ -16,13 +16,13 @@ test.describe("(1) board", () => {
     expect(all).toBeGreaterThan(20);
 
     // checkbox filter: availableOnly
-    await page.getByLabel("Confirmed available only").check();
+    await page.getByLabel("Confirmed available only").click(); // controlled checkbox: state follows the URL, so click (not check)
     await expect(page).toHaveURL(/availableOnly=true/);
     await expect.poll(() => countOf(page)).toBeLessThan(all);
     const avail = await countOf(page);
 
     // race filter
-    await page.getByLabel("New York City Marathon", { exact: true }).check();
+    await page.getByLabel("New York City Marathon", { exact: true }).click();
     await expect(page).toHaveURL(/race=nyc-marathon/);
     await expect.poll(() => countOf(page)).toBeLessThanOrEqual(avail);
 
@@ -80,6 +80,7 @@ test.describe("(1) board", () => {
     await settle(page);
     await page.getByLabel("Name this search").fill("Health spots");
     await page.getByRole("button", { name: "Save this search" }).click();
+    await expect(page.getByText('Saved search "Health spots".').first()).toBeAttached(); // wait for the server action before navigating away
     await page.goto("/saved");
     await expect(page.getByText("Health spots").first()).toBeVisible();
   });
@@ -109,7 +110,7 @@ test.describe("(2) detail", () => {
     await page.goto(`/report?listing=${GOLD.fresh}`);
     const hp = page.locator('input[name="hp"]');
     await expect(hp).toHaveCount(1);
-    const box = await hp.evaluate((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height, hiddenParent: !!el.closest('[aria-hidden="true"]') }; });
+    const box = await hp.evaluate((el) => { const wrap = el.closest('[aria-hidden="true"]'); const r = (wrap ?? el).getBoundingClientRect(); return { w: r.width, h: r.height, hiddenParent: !!wrap }; });
     expect(box.hiddenParent).toBe(true);
     expect(box.w <= 1 && box.h <= 1, `honeypot must be visually hidden, got ${box.w}x${box.h}`).toBe(true);
 
@@ -137,7 +138,7 @@ test.describe("(3) alert signup", () => {
     const w = watch(page);
     await page.goto("/spots?q=zzzzqqqq");
     await expect(page.getByText("No spots match these filters")).toBeVisible();
-    await page.getByLabel("Email").fill("runner@example.com");
+    await page.getByRole("textbox", { name: "Email" }).fill("runner@example.com");
     await page.getByRole("checkbox", { name: /I agree to receive these alert emails/ }).check();
     await page.getByRole("button", { name: "Sign up for alerts" }).click();
     await expect(page.getByText(/Check your inbox/)).toBeVisible();
@@ -245,8 +246,8 @@ test.describe("(7) admin", () => {
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "Admin overview" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Key metrics" })).toBeVisible();
-    await expect(page.getByText("Verified coverage")).toBeVisible();
-    await expect(page.getByText("Median confirmation age")).toBeVisible();
+    await expect(page.getByText("Verified coverage", { exact: true })).toBeVisible();
+    await expect(page.getByText("Median confirmation age", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Live-mode guardrail" })).toBeVisible();
     await expect(page.getByText(/PASS|FAIL/).first()).toBeVisible();
 

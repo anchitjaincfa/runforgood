@@ -25,7 +25,7 @@ test("drawer filters apply and the page is still usable afterwards", async ({ pa
   await page.goto("/spots");
   await settle(page);
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByRole("dialog", { name: "Filters" }).getByLabel("Confirmed available only").check();
+  await page.getByRole("dialog", { name: "Filters" }).getByLabel("Confirmed available only").click();
   await expect(page).toHaveURL(/availableOnly=true/);
   await page.getByRole("button", { name: "Show results" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -44,6 +44,9 @@ const NO_SCROLL: { path: string; role?: "admin" }[] = [
 ];
 for (const { path, role } of NO_SCROLL) {
   test(`no horizontal scroll at 390px on ${path}${role ? ` (as ${role})` : ""}`, async ({ page, context }) => {
+    // PRODUCT BUG (docs/requests/w12.jsonl): the table view is not wrapped in a scroll container, so the page itself scrolls sideways at 390px.
+    // Marked as an expected failure: when the product is fixed this test starts "unexpectedly passing" and the marker must be removed.
+    if (path === "/spots?view=table") test.fail(true, "table view overflows the viewport at 390px (see docs/requests/w12.jsonl)");
     if (role) await setRole(context, role);
     await page.goto(path);
     await settle(page);

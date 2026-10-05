@@ -7,9 +7,23 @@ import { settle, setRole } from "../e2e/helpers";
 // with a reason, filed in docs/requests/w12.jsonl, and printed in the log so the debt stays visible.
 
 type Mode = "light" | "dark" | "mobile";
-type Known = { page: string; rule: string; modes?: Mode[]; reason: string };
+// `match` narrows an exception: it must match the failure summary of EVERY offending node, so a new, different contrast problem on the same page still fails.
+type Known = { page: string; rule: string; modes?: Mode[]; match: RegExp; reason: string };
 
-export const KNOWN: Known[] = [];
+const PRIMARY_BUTTON_REASON =
+  "W4/integrator token: --primary #d9441f with white --primaryfg is 4.37:1 (needs 4.5:1) for every .bg-primary button/link. Fix once in src/app/globals.css (e.g. #d03f1b = 4.76:1). Filed in docs/requests/w12.jsonl.";
+const PRIMARY_PAGES = [
+  "/", "/spots", "/spots?view=table", "/spots/gold-fresh-confirmed", "/spots/gold-roster-unknown", "/spots/gold-disputed", "/spot-finder?go=1&cause=health&beginner=1",
+  "/fundraising-planner?listing=gold-fresh-confirmed&weeks=12", "/races/nyc-marathon/2026/marathon", "/charities", "/after-the-lottery", "/saved",
+  "/report?listing=gold-fresh-confirmed", "/sign-in", "/charity/claim", "/alerts/manage/alert-al-12345678-demo0001", "/spots?q=zzzzqqqq", "/admin", "/dashboard/charity/listings",
+];
+const KNOWN: Known[] = [
+  ...PRIMARY_PAGES.map((page): Known => ({ page, rule: "color-contrast", modes: ["light", "mobile"], match: /foreground color: #ffffff, background color: #d9441f/, reason: PRIMARY_BUTTON_REASON })),
+  {
+    page: "/alerts/manage/alert-al-12345678-demo0001", rule: "color-contrast", modes: ["dark"], match: /foreground color: #ffffff, background color: #fca5a5/,
+    reason: "W4 ui/button.tsx danger variant: white text on the dark theme's light-red --bad (#fca5a5) is 1.89:1 (\"Delete my data\" button). Filed in docs/requests/w12.jsonl.",
+  },
+];
 
 type Target = { path: string; role?: "admin" | "charity_owner" | "moderator" };
 const PAGES: Target[] = [
@@ -39,7 +53,7 @@ function runSuite(mode: Mode): void {
         const blocking = results.violations.filter((v) => v.impact && BLOCKING.has(v.impact));
         const known: string[] = [];
         const unexpected = blocking.filter((v) => {
-          const k = KNOWN.find((e) => e.page === path && e.rule === v.id && (!e.modes || e.modes.includes(mode)));
+          const k = KNOWN.find((e) => e.page === path && e.rule === v.id && (!e.modes || e.modes.includes(mode)) && v.nodes.every((n) => e.match.test(n.failureSummary ?? "")));
           if (k) known.push(`${v.id} (${v.impact}) on ${label} [${mode}]: ${k.reason}`);
           return !k;
         });
