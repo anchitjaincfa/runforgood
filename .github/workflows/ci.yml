@@ -41,3 +41,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx next typegen && npm run build
+  migration-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node scripts/lint-migrations.mjs
