@@ -18,7 +18,7 @@ export function ListingTable({ listings, caption, sortHref, currentSort, renderA
   listings: ListingSummary[]; caption: string; sortHref?: (key: SortKey) => string; currentSort?: SortKey; renderActions?: (l: ListingSummary) => ReactNode;
 }) {
   return (
-    <Table caption={caption}>
+    <Table caption={caption} className="min-w-[44rem]">
       <thead>
         <tr>
           {COLS.map((c) => (

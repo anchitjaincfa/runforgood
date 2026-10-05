@@ -18,7 +18,7 @@ export function ErrorView({ error, forbidden = "role" }: { error: ApiErr["error"
   if (error.code === "UNAUTHENTICATED" || (error.code === "FORBIDDEN" && forbidden === "role")) {
     return (
       <div className="space-y-3">
-        <Unauthorized role={CHARITY_ROLES} />
+        <Unauthorized as="h1" role={CHARITY_ROLES} />
         <div className="mx-auto max-w-xl">
           <Banner tone="info">
             Demo roles: the <Link href={ROUTES.signIn()} className="underline">sign-in page</Link> lets you pick a demo role. Choose <strong>charity owner</strong> (can also invite members and delete listings) or <strong>charity member</strong>. No real account is created.
@@ -30,6 +30,7 @@ export function ErrorView({ error, forbidden = "role" }: { error: ApiErr["error"
   if (error.code === "FORBIDDEN") {
     return (
       <EmptyState
+        as="h1"
         title="This listing belongs to another charity"
         body="You can only view and edit listings owned by your own charity. Check the link, or go back to your listings."
         action={<ButtonLink href={ROUTES.dash.listings()} variant="secondary">Back to my listings</ButtonLink>}
@@ -38,8 +39,8 @@ export function ErrorView({ error, forbidden = "role" }: { error: ApiErr["error"
   }
   if (error.code === "NOT_FOUND") {
     return (
-      <EmptyState title="Not found" body={error.message || "We could not find that record."} action={<ButtonLink href={ROUTES.dash.listings()} variant="secondary">Back to my listings</ButtonLink>} />
+      <EmptyState as="h1" title="Not found" body={error.message || "We could not find that record."} action={<ButtonLink href={ROUTES.dash.listings()} variant="secondary">Back to my listings</ButtonLink>} />
     );
   }
-  return <ErrorState error={error} />;
+  return <ErrorState as="h1" error={error} />;
 }

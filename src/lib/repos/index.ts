@@ -24,6 +24,7 @@ export function getRepo(): Repo {
 
 const TIGHT_OPS: ReadonlySet<OperationName> = new Set<OperationName>(["createInquiry", "reportListing", "createAlert"]);
 const WINDOW_SECONDS = 600;
+const AGGREGATE_CAPACITY = 60;
 
 export type CallDeps = { repo: Repo; limiter: Limiter; runtime: Runtime };
 
@@ -95,8 +96,14 @@ export async function callWith<K extends OperationName>(deps: CallDeps, ctx: Ctx
   // 3) rate limit (writes only; service callers are exempt)
   if (meta.kind === "write" && ctx.role !== "service") {
     const tight = TIGHT_OPS.has(op);
-    const rl = await deps.limiter.consume(ctx.sessionId, op, tight ? 5 : 20, WINDOW_SECONDS);
+    // Per-client bucket (server-derived key; rotating the client-controlled rf_sid cannot reset it) ...
+    const rl = await deps.limiter.consume(ctx.clientKey ?? ctx.sessionId, op, tight ? 5 : 20, WINDOW_SECONDS);
     if (!rl.allowed) return rateLimited(rl.retryAfterSeconds);
+    // ... plus an aggregate bucket across all write ops for the same client.
+    if (ctx.clientKey) {
+      const agg = await deps.limiter.consume(ctx.clientKey, "write:aggregate", AGGREGATE_CAPACITY, WINDOW_SECONDS);
+      if (!agg.allowed) return rateLimited(agg.retryAfterSeconds);
+    }
   }
 
   // 4) dispatch

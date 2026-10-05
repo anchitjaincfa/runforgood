@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/headers", async () => (await import("../repos/cookie-mock")).headersMock);
 import { ERROR_CODES, HTTP_STATUS, fail, ok } from "@/contract/result";
 import { CACHE_NONE, CACHE_PUBLIC, MAX_BODY_BYTES, coerceScalars, optionsResponse, readJsonBody, respond, retryAfterSeconds, searchParamsToInput } from "@/lib/actions/http";
+import { stripDemoForLive, handle } from "@/lib/actions/http";
+import type { Runtime } from "@/contract/env";
 import { resetCookies } from "../repos/cookie-mock";
 
 beforeEach(() => resetCookies());
@@ -27,9 +29,10 @@ describe("respond: envelope + status mapping", () => {
     expect(res.headers.get("retry-after")).toBe("42");
     expect(retryAfterSeconds({ code: "RATE_LIMITED", message: "slow down", requestId: "r", retryable: true })).toBe(60);
   });
-  it("ok: public GET gets cache + CORS, write does not", async () => {
+  it("ok: public GET gets CORS but is NEVER shared-cached (reads the per-session overlay); write does not get CORS", async () => {
     const pub = respond(ok({ a: 1 }), { publicRead: true });
-    expect(pub.headers.get("cache-control")).toBe(CACHE_PUBLIC);
+    expect(pub.headers.get("cache-control")).toBe("private, no-store");
+    expect(CACHE_PUBLIC).toContain("s-maxage");
     expect(pub.headers.get("access-control-allow-origin")).toBe("*");
     const w = respond(ok({ a: 1 }), { publicRead: true, write: true });
     expect(w.headers.get("cache-control")).toBe(CACHE_NONE);
@@ -90,4 +93,23 @@ describe("readJsonBody", () => {
 describe("query helpers", () => {
   it("repeated keys become arrays", () => { expect(searchParamsToInput(new URLSearchParams("a=1&a=2&b=x"))).toEqual({ a: ["1", "2"], b: "x" }); });
   it("coerces numbers and booleans only", () => { expect(coerceScalars({ n: "12", t: "true", s: "abc", l: ["1", "z"] })).toEqual({ n: 12, t: true, s: "abc", l: [1, "z"] }); });
+});
+
+describe("live-mode demo guard (J)", () => {
+  const live: Runtime = { adapter: "fixture", writeCapable: false, mode: "live", mail: "sink", cronEnabled: false, llm: false, reasons: [] };
+  it("strips demo items from searchListings and closing soon, 404s demo detail", () => {
+    const s = stripDemoForLive("searchListings", ok({ items: [{ id: "a", isDemo: true }, { id: "b", isDemo: false }] }));
+    expect(s.ok && (s.data as { items: unknown[] }).items).toEqual([{ id: "b", isDemo: false }]);
+    const c = stripDemoForLive("getClosingSoon", ok([{ id: "a", isDemo: true }, { id: "b", isDemo: false }]));
+    expect(c.ok && (c.data as unknown[]).length).toBe(1);
+    const g = stripDemoForLive("getListing", ok({ id: "a", isDemo: true }));
+    expect(g.ok).toBe(false);
+    expect(stripDemoForLive("getListing", ok({ id: "b", isDemo: false })).ok).toBe(true);
+  });
+  it("handle() with an injected live runtime returns no demo rows", async () => {
+    const res = await handle("searchListings", { limit: 5 }, undefined, { runtime: live });
+    const j = await res.json();
+    expect(j.data.items.length).toBe(0);
+    expect(j.meta.notice).toBeUndefined();
+  });
 });

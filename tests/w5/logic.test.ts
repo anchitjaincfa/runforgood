@@ -6,8 +6,8 @@ import {
 } from "@/components/discovery/logic";
 
 const RACES: RaceIndexItem[] = [
-  { seriesSlug: "zeta", name: "Zeta Run", city: "A", countryCode: "US", editions: [{ year: 2026, status: "current", startAt: "2026-11-01T12:00:00.000Z", eventSlugs: ["marathon", "half"] }], confirmedAcceptingCount: 1, unknownPartnerCount: 0 },
-  { seriesSlug: "alpha", name: "Alpha Run", city: "B", countryCode: "GB", editions: [{ year: 2027, status: "upcoming", startAt: "2027-04-01T12:00:00.000Z", eventSlugs: ["marathon"] }, { year: 2026, status: "past", startAt: "2026-04-01T12:00:00.000Z", eventSlugs: ["5k"] }], confirmedAcceptingCount: 0, unknownPartnerCount: 2 },
+  { seriesSlug: "zeta", name: "Zeta Run", city: "A", countryCode: "US", editions: [{ year: 2026, status: "current", startAt: "2026-11-01T12:00:00.000Z", eventSlugs: ["marathon", "half"], events: [{ eventId: "ev-z-m", slug: "marathon", kind: "marathon" }, { eventId: "ev-z-h", slug: "half", kind: "half" }] }], confirmedAcceptingCount: 1, unknownPartnerCount: 0 },
+  { seriesSlug: "alpha", name: "Alpha Run", city: "B", countryCode: "GB", editions: [{ year: 2027, status: "upcoming", startAt: "2027-04-01T12:00:00.000Z", eventSlugs: ["marathon"], events: [{ eventId: "ev-a-m", slug: "marathon", kind: "marathon" }] }, { year: 2026, status: "past", startAt: "2026-04-01T12:00:00.000Z", eventSlugs: ["5k"], events: [{ eventId: "ev-a-5", slug: "5k", kind: "5k" }] }], confirmedAcceptingCount: 0, unknownPartnerCount: 2 },
 ];
 
 describe("buildFacets", () => {

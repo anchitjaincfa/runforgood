@@ -39,7 +39,7 @@ export type ListingDetail = ListingSummary & {
 
 export type CountersView = { confirmedAcceptingCount: number; unknownPartnerCount: number; demoCount: number; charityCount: number; raceCount: number; soonestDeadlineAt?: Iso };
 
-export type RaceIndexItem = { seriesSlug: string; name: string; city: string; countryCode: string; editions: { year: number; status: EditionStatus; startAt: Iso; eventSlugs: string[] }[]; confirmedAcceptingCount: number; unknownPartnerCount: number };
+export type RaceIndexItem = { seriesSlug: string; name: string; city: string; countryCode: string; editions: { year: number; status: EditionStatus; startAt: Iso; eventSlugs: string[]; events: { eventId: string; slug: string; kind: RaceEventKind }[] }[]; confirmedAcceptingCount: number; unknownPartnerCount: number };
 export type RacePageView = {
   seriesSlug: string; name: string; year: number; eventSlug: string; eventKind: RaceEventKind; city: string; countryCode: string;
   startAt: Iso; timezone: string; officialUrl?: string;

@@ -82,3 +82,44 @@ export function isConfirmedAccepting(l: ListingRow, now: Iso): boolean {
 export function isUnknownPartner(l: ListingRow): boolean {
   return l.listingKind === "official_roster_only" || (l.inventoryLevel === "unknown" && !isConfirmedVerification(l));
 }
+
+type ActionableCore = {
+  disputed: boolean;
+  listingKind: ListingRow["listingKind"];
+  applicationStatus: ListingRow["applicationStatus"];
+  inventoryLevel: ListingRow["inventoryLevel"];
+  freshness: FreshnessStatus;
+};
+function actionableCore(c: ActionableCore): boolean {
+  return (
+    !c.disputed &&
+    c.listingKind !== "official_roster_only" &&
+    (c.applicationStatus === "accepting" || c.applicationStatus === "waitlist") &&
+    (c.inventoryLevel === "available" || c.inventoryLevel === "limited") &&
+    (c.freshness === "fresh" || c.freshness === "aging")
+  );
+}
+
+/**
+ * THE single "may be presented as currently actionable" predicate (digests, closing-soon, charity open count, feeds, calendar files).
+ * Not hidden/soft-deleted, not disputed, not roster-only, accepting|waitlist, inventory available|limited, freshness fresh|aging
+ * (freshness "expired" already means the deadline has passed). Demo handling is separate (callers decide).
+ */
+export function isActionableAvailability(l: ListingRow, now: Iso): boolean {
+  if (l.hidden || l.softDeletedAt) return false;
+  return actionableCore({
+    disputed: l.disputed || l.verificationStatus === "disputed", listingKind: l.listingKind, applicationStatus: l.applicationStatus,
+    inventoryLevel: l.inventoryLevel, freshness: deriveFreshness(l, now),
+  });
+}
+
+/** Same predicate for already-built summaries (freshness is already computed against the request clock). Disputed is read from the trust label, which is only produced by trustLabel(). */
+export function isActionableSummary(s: {
+  listingKind: ListingRow["listingKind"]; applicationStatus: ListingRow["applicationStatus"]; inventoryLevel: ListingRow["inventoryLevel"];
+  trust: { verificationStatus: ListingRow["verificationStatus"]; freshnessStatus: FreshnessStatus; label: string };
+}): boolean {
+  return actionableCore({
+    disputed: s.trust.verificationStatus === "disputed" || s.trust.label.includes("Disputed"), listingKind: s.listingKind,
+    applicationStatus: s.applicationStatus, inventoryLevel: s.inventoryLevel, freshness: s.trust.freshnessStatus,
+  });
+}

@@ -42,7 +42,7 @@ export default async function SpotsPage(props: PageProps<"/spots">) {
       />
       <div className="mx-auto max-w-6xl space-y-4 px-4 pb-24">
         <PresetBar presets={presets.ok ? presets.data : []} query={query} basePath={base} savePresetAction={savePresetAction} deletePresetAction={deletePresetAction} />
-        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <aside aria-label="Filters"><ListingFilterPanel query={query} facets={facets} basePath={base} resultCount={count} /></aside>
           <section aria-label="Results" className="min-w-0 space-y-4">
             <ActiveFilterChips query={query} basePath={base} facets={facets} />

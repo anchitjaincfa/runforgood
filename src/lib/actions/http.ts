@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { OPERATIONS, type OperationName } from "@/contract/operations";
 import type { Ctx } from "@/contract/repo";
+import type { Runtime } from "@/contract/env";
 import { HTTP_STATUS, fail, type ApiErr, type ApiResult } from "@/contract/result";
 import { buildDataset } from "@/fixtures";
 import { getRuntime } from "@/lib/env";
@@ -11,8 +12,10 @@ import { fixtureLimiter } from "@/lib/server/limiter";
 /** Shared HTTP layer for every /api/v1 route handler. Data access goes ONLY through call()/callWith(). */
 export const MAX_BODY_BYTES = 64 * 1024;
 export const DEMO_NOTICE = "Demo data — not for production use";
+/** ONLY for static documents such as /api/v1/openapi.json. */
 export const CACHE_PUBLIC = "public, s-maxage=60, stale-while-revalidate=300";
-export const CACHE_NONE = "no-store";
+/** Every /api/v1 op response (reads included) depends on the per-session preview overlay => never shared-cacheable. */
+export const CACHE_NONE = "private, no-store";
 
 /** Reads that carry no per-session data and are safe to cache at the CDN and expose with CORS. */
 export const PUBLIC_READ_OPS: ReadonlySet<string> = new Set([
@@ -30,6 +33,8 @@ export type RespondOpts = {
   /** status used when the result is an error (e.g. 413/415); defaults to HTTP_STATUS[code]. */
   errorStatus?: number;
   transform?: (data: unknown) => unknown;
+  /** injected runtime (tests); defaults to getRuntime(). */
+  runtime?: Runtime;
 };
 
 export function statusOf(r: ApiResult<unknown>): number {
@@ -58,7 +63,7 @@ export function respond(result: ApiResult<unknown>, opts: RespondOpts = {}): Nex
   const headers: Record<string, string> = { "x-content-type-options": "nosniff" };
   if (requestId) headers["x-request-id"] = requestId;
   const publicRead = !!opts.publicRead && !opts.write;
-  headers["Cache-Control"] = result.ok ? (opts.cache ?? (publicRead ? CACHE_PUBLIC : CACHE_NONE)) : CACHE_NONE;
+  headers["Cache-Control"] = result.ok ? (opts.cache ?? CACHE_NONE) : CACHE_NONE;
   if (publicRead) Object.assign(headers, corsHeaders());
   if (!result.ok && result.error.code === "RATE_LIMITED") headers["Retry-After"] = String(retryAfterSeconds(result.error));
 
@@ -84,6 +89,27 @@ export function isOperationName(name: string): name is OperationName {
   return Object.prototype.hasOwnProperty.call(OPERATIONS, name);
 }
 
+const isDemoRow = (x: unknown): boolean => !!x && typeof x === "object" && (x as { isDemo?: unknown }).isDemo === true;
+
+/** Live mode: demo rows must never be served by the public listings API. Pure; returns the (possibly rewritten) result. */
+export function stripDemoForLive(op: string, result: ApiResult<unknown>): ApiResult<unknown> {
+  if (!result.ok) return result;
+  const d = result.data as unknown;
+  switch (op) {
+    case "searchListings":
+      if (d && typeof d === "object" && Array.isArray((d as { items?: unknown }).items)) {
+        return { ...result, data: { ...(d as object), items: (d as { items: unknown[] }).items.filter((i) => !isDemoRow(i)) } };
+      }
+      return result;
+    case "getClosingSoon": case "getFeedListings": case "getEmbedListings":
+      return Array.isArray(d) ? { ...result, data: d.filter((i) => !isDemoRow(i) && !isDemoRow((i as { listing?: unknown } | null)?.listing)) } : result;
+    case "getListing": case "getRacePage": case "getCharityPage":
+      return isDemoRow(d) ? fail("NOT_FOUND", "Not found") : result;
+    default:
+      return result;
+  }
+}
+
 /** The single dispatch + response path. ctxOverride switches to callWith() (service / test callers). */
 export async function handle<K extends OperationName>(op: K, input: unknown, ctxOverride?: Ctx, opts: RespondOpts = {}): Promise<NextResponse> {
   const meta = OPERATIONS[op];
@@ -95,7 +121,9 @@ export async function handle<K extends OperationName>(op: K, input: unknown, ctx
   } catch {
     result = fail("INTERNAL", "Something went wrong");
   }
-  const demo = getRuntime().mode === "demo";
+  const runtime = opts.runtime ?? getRuntime();
+  if (runtime.mode === "live") result = stripDemoForLive(op, result);
+  const demo = runtime.mode === "demo";
   return respond(result, {
     write: meta?.kind === "write",
     publicRead: PUBLIC_READ_OPS.has(op),

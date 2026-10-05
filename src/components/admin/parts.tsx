@@ -19,10 +19,10 @@ export function OpError({ error, adminOnly }: { error: ApiErr["error"]; adminOnl
   if (error.code === "FORBIDDEN") return <ForbiddenState what={adminOnly ? "This page is admin-only." : "Your role may not view this."} />;
   return <ErrorState error={error} />;
 }
-export function ForbiddenState({ what }: { what: string }) {
+export function ForbiddenState({ what, as: H = "h2" }: { what: string; as?: "h1" | "h2" }) {
   return (
     <div role="alert" className="space-y-1 rounded-xl border border-border bg-warnbg p-4 text-warn">
-      <h2 className="text-base font-semibold">Forbidden</h2>
+      <H className="text-base font-semibold">Forbidden</H>
       <p className="text-sm">{what} Ask an admin if you need this.</p>
     </div>
   );

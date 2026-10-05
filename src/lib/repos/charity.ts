@@ -62,7 +62,11 @@ export const charityOps = {
     const l = listingId ? st.idx.listingById.get(listingId) : undefined;
     if (!l || l.softDeletedAt) return notFound("This confirmation link is invalid or expired");
     const applicationStatus = STATUS_PATCH[input.status];
+    // One-time link (mirrors the SQL used_at semantics): a consumed token id is recorded in the overlay.
+    const tokenId = shortHash(input.token);
+    if (st.overlay.usedTokens.includes(tokenId)) return conflict("This link was already used");
     await mutate((o) => {
+      pushBounded(o.usedTokens, tokenId, 60);
       o.confirmations[l.id] = { status: input.status, at: ctx.now };
       o.listingPatches[l.id] = { applicationStatus, lastConfirmedAt: ctx.now, ...(input.inventoryLevel ? { inventoryLevel: input.inventoryLevel } : {}), ...(input.deadlineAt ? { deadlineAt: input.deadlineAt } : {}) };
     });

@@ -43,10 +43,9 @@ test("ICS feed is a valid, empty calendar in demo", async ({ request }) => {
   expect(ics).not.toContain("BEGIN:VEVENT");
 });
 
-test("per-listing ICS download works for a dated listing", async ({ request }) => {
+test("demo listings never produce a per-listing ICS file", async ({ request }) => {
   const res = await request.get("/spots/gold-fresh-confirmed/ics");
-  expect(res.status()).toBe(200);
-  expect(await res.text()).toContain("BEGIN:VEVENT");
+  expect(res.status()).toBe(404);
 });
 
 for (const slug of ["faq", "how-charity-spots-work"]) {

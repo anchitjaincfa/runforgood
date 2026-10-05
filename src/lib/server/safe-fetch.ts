@@ -1,6 +1,8 @@
 import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { request as httpsRequest } from "node:https";
+import { Readable } from "node:stream";
 import { getRuntime } from "@/lib/env";
 
 export type SafeFetchFailReason = "not_https" | "bad_port" | "blocked_ip" | "not_allowed_domain" | "redirect_limit" | "timeout" | "too_large" | "bad_content_type" | "dns" | "robots" | "preview_mode";
@@ -97,12 +99,58 @@ export function isBlockedIp(ip: string): boolean {
 }
 
 // ---------- DI seam ----------
+export type Pin = { address: string; family: 4 | 6 };
+export type TransportInit = { headers: Record<string, string>; signal: AbortSignal };
+/** Connects to the ALREADY-VALIDATED address `pin` (never re-resolving the hostname). */
+export type PinnedTransport = (url: URL, pin: Pin, init: TransportInit) => Promise<Response>;
+
 export type SafeFetchDeps = {
   resolve: (host: string) => Promise<string[]>;
-  fetchImpl: typeof fetch;
+  /** Test-only override that bypasses pinning (kept so existing seams still work). Production uses `transport`. */
+  fetchImpl?: typeof fetch;
+  /** Default: node:https request with a lookup pinned to the validated IP. */
+  transport: PinnedTransport;
   /** true => preview/demo behaviour (no network). Defaults to getRuntime().mode === "demo". */
   isDemo: () => boolean;
 };
+
+/** A dns.lookup-compatible function that ignores the hostname and always answers with the validated address. Supports `opts.all`. */
+export function pinnedLookup(pin: Pin) {
+  return (_host: string, opts: unknown, cb?: unknown): void => {
+    const callback = (typeof opts === "function" ? opts : cb) as (err: Error | null, address: string | { address: string; family: number }[], family?: number) => void;
+    const all = typeof opts === "object" && opts !== null && (opts as { all?: boolean }).all === true;
+    if (all) callback(null, [{ address: pin.address, family: pin.family }]);
+    else callback(null, pin.address, pin.family);
+  };
+}
+
+/** Default transport: TLS to the pinned IP with SNI + Host = the original hostname, so certificate validation still binds to the name. */
+export const httpsPinnedTransport: PinnedTransport = (url, pin, init) =>
+  new Promise<Response>((resolve, reject) => {
+    const host = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;
+    const req = httpsRequest(
+      {
+        protocol: "https:", hostname: host, port: 443, path: url.pathname + url.search, method: "GET",
+        headers: { ...init.headers, host: url.host },
+        ...(isIP(host) ? {} : { servername: host }),
+        lookup: pinnedLookup(pin) as never,
+        signal: init.signal,
+      },
+      (res) => {
+        const headers = new Headers();
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (Array.isArray(v)) v.forEach((x) => headers.append(k, x));
+          else if (v !== undefined) headers.set(k, v);
+        }
+        const status = res.statusCode ?? 502;
+        const nullBody = status === 204 || status === 205 || status === 304;
+        if (nullBody) res.resume();
+        resolve(new Response(nullBody ? null : (Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>), { status, headers }));
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
 
 const defaultResolve = async (host: string): Promise<string[]> => (await lookup(host, { all: true })).map((r) => r.address);
 
@@ -143,7 +191,8 @@ export function robotsDisallows(robotsTxt: string, path: string): boolean {
 export function createSafeFetch(overrides: Partial<SafeFetchDeps> = {}) {
   const deps: SafeFetchDeps = {
     resolve: overrides.resolve ?? defaultResolve,
-    fetchImpl: overrides.fetchImpl ?? ((...a) => fetch(...a)),
+    ...(overrides.fetchImpl ? { fetchImpl: overrides.fetchImpl } : {}),
+    transport: overrides.transport ?? httpsPinnedTransport,
     isDemo: overrides.isDemo ?? (() => getRuntime().mode === "demo"),
   };
 
@@ -160,33 +209,39 @@ export function createSafeFetch(overrides: Partial<SafeFetchDeps> = {}) {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    // NOTE: fetch() re-resolves DNS itself, so a DNS-rebinding window remains between our check and the connection. Mitigations: HTTPS only
-    // (cert must match the hostname), :443 only, every redirect re-checked. Acceptable for an admin-only assisted-extraction tool.
-    const validate = async (u: URL): Promise<SafeFetchFailReason | null> => {
-      if (u.protocol !== "https:") return "not_https";
-      if (u.port !== "" && u.port !== "443") return "bad_port";
-      if (opts?.allowDomains && !hostMatches(u.hostname, opts.allowDomains)) return "not_allowed_domain";
+    // DNS-rebinding defence: we resolve ONCE, validate every address, then CONNECT TO THAT VALIDATED ADDRESS (pinned lookup, SNI/Host = original
+    // hostname). The hostname is never resolved again for the connection. HTTPS only, :443 only, every redirect re-validated and re-pinned.
+    const validate = async (u: URL): Promise<{ bad: SafeFetchFailReason } | { pin: Pin }> => {
+      if (u.protocol !== "https:") return { bad: "not_https" };
+      if (u.port !== "" && u.port !== "443") return { bad: "bad_port" };
+      if (opts?.allowDomains && !hostMatches(u.hostname, opts.allowDomains)) return { bad: "not_allowed_domain" };
       const host = u.hostname.startsWith("[") ? u.hostname.slice(1, -1) : u.hostname;
       let ips: string[];
       if (isIP(host)) ips = [host];
       else {
-        try { ips = await deps.resolve(host); } catch { return "dns"; }
-        if (!ips.length) return "dns";
+        try { ips = await deps.resolve(host); } catch { return { bad: "dns" }; }
+        if (!ips.length) return { bad: "dns" };
       }
-      return ips.some(isBlockedIp) ? "blocked_ip" : null;
+      if (ips.some(isBlockedIp)) return { bad: "blocked_ip" };
+      const address = ips[0];
+      return { pin: { address, family: isIP(address) === 6 ? 6 : 4 } };
     };
-    const baseInit = { method: "GET", redirect: "manual" as const, credentials: "omit" as const, headers: { "user-agent": UA, accept: "text/html,text/plain,application/json" }, signal: controller.signal };
+    const headers = { "user-agent": UA, accept: "text/html,text/plain,application/json" };
+    const baseInit = { method: "GET", redirect: "manual" as const, credentials: "omit" as const, headers, signal: controller.signal };
+    const get = (u: URL, pin: Pin): Promise<Response> =>
+      deps.fetchImpl ? deps.fetchImpl(u.toString(), baseInit) : deps.transport(u, pin, { headers, signal: controller.signal });
 
     try {
       let current = first;
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-        const bad = await validate(current);
-        if (bad) return { ok: false, reason: bad };
+        const v = await validate(current);
+        if ("bad" in v) return { ok: false, reason: v.bad };
+        const pin = v.pin;
 
         // robots.txt (fail-open on fetch problems, fail-closed on explicit Disallow)
         try {
           const robotsUrl = new URL("/robots.txt", current);
-          const rr = await deps.fetchImpl(robotsUrl.toString(), baseInit);
+          const rr = await get(robotsUrl, pin);
           if (rr.status === 200) {
             const txt = (await rr.text()).slice(0, 100_000);
             if (robotsDisallows(txt, current.pathname + current.search)) return { ok: false, reason: "robots" };
@@ -195,7 +250,7 @@ export function createSafeFetch(overrides: Partial<SafeFetchDeps> = {}) {
           if (controller.signal.aborted) throw e;
         }
 
-        const res = await deps.fetchImpl(current.toString(), baseInit);
+        const res = await get(current, pin);
         if (res.status >= 300 && res.status < 400) {
           const loc = res.headers.get("location");
           if (!loc) return { ok: false, reason: "redirect_limit" };

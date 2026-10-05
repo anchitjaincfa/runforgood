@@ -83,15 +83,15 @@ describe("detail", () => {
     expect(html).toContain("STUB-INQUIRY");
     expect(html).toContain("STUB-SIGNALS");
     expect(html).toContain("STUB-OUTCOME");
-    expect(html).toContain("Add deadline to calendar");
     expect(html).toContain("/report?listing=");
     expect(html).not.toContain("application/ld+json");
   });
-  it("no calendar link without a deadline is covered by the route", async () => {
+  it("demo listings never produce calendar files (404) and the page hides the calendar link", async () => {
     const res = await icsGet(new Request("http://x"), { params: Promise.resolve({ listingSlug: GOLDEN.freshConfirmed }) });
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("text/calendar");
-    expect(await res.text()).toContain("BEGIN:VCALENDAR");
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).not.toContain("text/calendar");
+    const html = await render(SpotDetailPage(props(GOLDEN.freshConfirmed)));
+    expect(html).not.toContain("Add deadline to calendar");
   });
   it("ics 404 for unknown listing", async () => {
     const res = await icsGet(new Request("http://x"), { params: Promise.resolve({ listingSlug: "nope-nope" }) });

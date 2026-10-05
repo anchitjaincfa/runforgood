@@ -10,7 +10,9 @@ export const jar = {
 export const readonlyJar = { ...jar, set: () => { throw new Error("Cookies can only be modified in a Server Action or Route Handler"); } };
 let readonly = false;
 export const setReadonly = (v: boolean) => { readonly = v; };
-export const resetCookies = () => { store.clear(); readonly = false; };
+let hdrs = new Headers();
+export const setHeaders = (h: Record<string, string>) => { hdrs = new Headers(h); };
+export const resetCookies = () => { store.clear(); readonly = false; hdrs = new Headers(); };
 export const setCookie = (name: string, value: string) => store.set(name, value);
 export const getCookie = (name: string) => store.get(name);
-export const headersMock = { cookies: async () => (readonly ? readonlyJar : jar), headers: async () => new Headers() };
+export const headersMock = { cookies: async () => (readonly ? readonlyJar : jar), headers: async () => hdrs };
