@@ -13,11 +13,11 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 
 function charityRows(st: State): AdminCharityRow[] {
   const rows = st.ds.charities.map((c): AdminCharityRow => ({
-    ...E.charityCard(st.idx, c.id, st.now), verification: c.verification, partnership: c.officialPartnerVerified ? "official_partner_verified" : "claimed",
+    ...E.charityCard(st.idx, c.id, st.now), id: c.id, verification: c.verification, partnership: c.officialPartnerVerified ? "official_partner_verified" : "claimed",
     ownerEmail: `owner@${c.slug}.example`, createdAt: daysAgo(st.now, 120),
   }));
   const claims = st.overlay.claims.filter((c) => !c.name.startsWith("organizer:")).map((c): AdminCharityRow => ({
-    slug: slugify(c.name), name: c.name, size: "small", causes: [], identityVerified: false, officialPartnerVerified: false, openListingCount: 0, isDemo: true,
+    id: `claim-${slugify(c.name)}`, slug: slugify(c.name), name: c.name, size: "small", causes: [], identityVerified: false, officialPartnerVerified: false, openListingCount: 0, isDemo: true,
     verification: "pending", partnership: "claimed", createdAt: c.at,
   }));
   return [...claims, ...rows];

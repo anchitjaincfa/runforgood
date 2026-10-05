@@ -78,7 +78,7 @@ export type ImportView = { id: string; status: ImportStatus; rows: ImportRow[]; 
 export type ExtractionField = { field: string; value: string; excerpt: string; confidence: number };
 export type ExtractionView = { id: string; sourceUrl: string; status: ExtractionStatus; fields: ExtractionField[]; sourceHash: string; method: "deterministic" | "llm"; createdAt: Iso };
 
-export type AdminCharityRow = CharityCard & { verification: CharityVerification; partnership: PartnershipStatus; ownerEmail?: string; createdAt: Iso };
+export type AdminCharityRow = CharityCard & { id: string; verification: CharityVerification; partnership: PartnershipStatus; ownerEmail?: string; createdAt: Iso };
 export type AdminListingRow = ListingSummary & { hidden: boolean; disputed: boolean; softDeleted: boolean; reportCount: number; decisionTrace: string[] };
 export type DuplicateView = { id: string; a: ListingSummary; b: ListingSummary; similarity: number; reasons: string[] };
 export type EvidenceConflictView = { id: string; listingId: string; field: string; values: { value: string; sourceType: SourceType; observedAt: Iso }[] };
