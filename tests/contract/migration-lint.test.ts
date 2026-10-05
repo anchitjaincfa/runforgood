@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error plain ESM script without types
 import { lintSql } from "../../scripts/lint-migrations.mjs";
 
 const good = `
