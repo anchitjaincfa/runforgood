@@ -52,7 +52,7 @@ describe("ICS", () => {
   const fresh = toListingSummary(idx, row(GOLDEN.freshConfirmed), NOW);
   const roster = toListingSummary(idx, row(GOLDEN.rosterUnknown), NOW);
   it("escapes per RFC5545", () => {
-    expect(icsEscape("a,b;c\\d\ne")).toBe("a\\,b\;c\\\\d\\ne");
+    expect(icsEscape("a,b;c\\d\ne")).toBe("a\\,b\\;c\\\\d\\ne");
   });
   it("valid calendar with CRLF, UID, UTC stamps; skips listings without deadline", () => {
     const ics = listingsToIcs([fresh, roster], NOW);
