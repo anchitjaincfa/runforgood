@@ -30,7 +30,7 @@ function isStaticShell(url) {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  // Network-only for anything that is not a GET (never cache POST/PUT/DELETE) and for the API.
+  // Network-only for anything that is not a GET (mutations are never cached) and for the API.
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
