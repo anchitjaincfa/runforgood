@@ -1,0 +1,27 @@
+name: deps
+on:
+  workflow_dispatch:
+    inputs:
+      dev:
+        description: "space-separated exact devDependencies (name@version)"
+        required: false
+      prod:
+        description: "space-separated exact dependencies (name@version)"
+        required: false
+permissions:
+  contents: write
+concurrency: deps
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, package-manager-cache: false }
+      - run: |
+          [ -n "${{ inputs.prod }}" ] && npm install --save-exact ${{ inputs.prod }} || true
+          [ -n "${{ inputs.dev }}" ] && npm install --save-dev --save-exact ${{ inputs.dev }} || true
+          npm ci --dry-run >/dev/null
+      - run: |
+          git config user.name "deps-bot"; git config user.email "bot@users.noreply.github.com"
+          git add package.json package-lock.json; git diff --cached --quiet || git commit -m "chore(deps): ${{ inputs.prod }} ${{ inputs.dev }}"; git pull --rebase; git push
