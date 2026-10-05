@@ -61,7 +61,7 @@ export const ROUTE_PATTERNS = [
   "/admin", "/admin/charities", "/admin/listings", "/admin/reports", "/admin/races", "/admin/duplicates", "/admin/freshness", "/admin/audit",
   "/admin/emails", "/admin/outreach", "/admin/kpis", "/admin/triage", "/admin/sources", "/admin/conflicts", "/organizer/claim", "/sign-in",
   "/api/v1/listings", "/api/v1/listings/[listingId]", "/api/v1/alerts", "/api/v1/reports", "/api/v1/outcomes", "/api/v1/health", "/api/v1/events",
-  "/api/v1/charity-confirmations/[token]", "/api/v1/op/[name]", "/feeds/spots.xml", "/feeds/spots.ics",
+  "/api/v1/charity-confirmations/[token]", "/api/v1/op/[name]", "/feeds/spots.xml", "/feeds/spots.ics", "/sitemap.xml", "/robots.txt",
 ] as const;
 
 export type ListingsHrefInput = ListingQueryInput;
