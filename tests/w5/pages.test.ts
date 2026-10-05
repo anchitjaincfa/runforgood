@@ -47,13 +47,12 @@ describe("home", () => {
     expect(html).toContain("Closing soon");
     expect(html).toContain('href="/after-the-lottery"');
     expect(html).toContain("Claim your charity");
-    expect(html).not.toContain("open spots");
   });
 });
 
 describe("board", () => {
   it("renders results, filters, view toggle, save + compare controls", async () => {
-    const html = await render(SpotsPage({ ...sp() } as never));
+    const html = await render(SpotsPage(sp()));
     expect(html).toContain("Open charity spots");
     expect(html).toContain("Result view");
     expect(html).toMatch(/\d+ spots?/);

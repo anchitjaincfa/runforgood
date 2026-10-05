@@ -1,8 +1,8 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { LiveRegion } from "@/components/system";
-import { failedMessage, isFailedResult } from "@/components/listings";
+import { LiveRegion } from "@/components/system/live-region";
+import { failedMessage, isFailedResult } from "@/components/listings/logic";
 
 export function DeletePresetButton({ id, name, action }: { id: string; name: string; action: (id: string) => Promise<unknown> }) {
   const [gone, setGone] = useState(false);

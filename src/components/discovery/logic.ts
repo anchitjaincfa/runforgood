@@ -44,6 +44,7 @@ export const MIN_COMPARE = 2;
 export function toggleCompare(ids: string[], id: string, checked: boolean): string[] {
   const without = ids.filter((x) => x !== id);
   if (!checked) return without;
+  if (ids.includes(id)) return ids;
   if (without.length >= MAX_COMPARE) return ids.includes(id) ? ids : without; // cap reached: ignore
   return [...without, id];
 }

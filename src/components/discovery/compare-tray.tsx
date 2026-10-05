@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { CompareCheckbox } from "@/components/listings";
-import { LiveRegion } from "@/components/system";
+import { CompareCheckbox } from "@/components/listings/compare-checkbox";
+import { LiveRegion } from "@/components/system/live-region";
 import { MAX_COMPARE, MIN_COMPARE, compareHref, toggleCompare } from "./logic";
 
 type Ctx = { ids: string[]; names: Record<string, string>; toggle: (id: string, name: string, checked: boolean) => void; clear: () => void };
