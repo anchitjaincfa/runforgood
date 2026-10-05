@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { FIT_REASON, OUTCOME, REPORT_REASON } from "@/contract/enums";
-import { inquiryAndFriends } from "./_x";
 import { FIT_TEMPLATES, FIT_WEIGHTS } from "@/lib/engine/guidance";
 import {
   FIT_REASON_LABEL, OUTCOME_CHOICES, REPORT_REASON_LABEL, alertFromForm, inquiryFromForm, maskEmail, missingReasonLabels, missingReportLabels,
@@ -109,5 +108,4 @@ describe("toFormState / misc", () => {
     expect(maskEmail("demo-runner@example.com")).toBe("d***@example.com");
     expect(maskEmail("nonsense")).toBe("your email address");
   });
-  it("placeholder", () => { expect(inquiryAndFriends).toBe(true); });
 });
