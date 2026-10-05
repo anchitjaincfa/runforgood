@@ -1,26 +1,57 @@
 @import "tailwindcss";
 
+/* Design tokens (W0). Light + dark. Components use semantic tokens only. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fbfaf7;
+  --surface: #ffffff;
+  --surface-2: #f3f1ea;
+  --foreground: #14201c;
+  --muted: #5b6760;
+  --border: #e2dfd5;
+  --primary: #d9441f;        /* finish-line orange */
+  --primary-fg: #ffffff;
+  --brand: #14532d;          /* deep green */
+  --brand-fg: #ffffff;
+  --ok: #166534; --ok-bg: #dcfce7;
+  --warn: #92400e; --warn-bg: #fef3c7;
+  --bad: #991b1b; --bad-bg: #fee2e2;
+  --info: #1e40af; --info-bg: #dbeafe;
+  --ring: #d9441f;
+}
+:root[data-theme="dark"] {
+  --background: #0e1512; --surface: #151f1a; --surface-2: #1b2821; --foreground: #eef2ee; --muted: #9db0a5; --border: #2a3a31;
+  --primary: #ff6a42; --primary-fg: #1a0a05; --brand: #4ade80; --brand-fg: #052e16;
+  --ok: #86efac; --ok-bg: #123221; --warn: #fcd34d; --warn-bg: #3a2c0b; --bad: #fca5a5; --bad-bg: #3b1414; --info: #93c5fd; --info-bg: #14233f; --ring: #ff6a42;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0e1512; --surface: #151f1a; --surface-2: #1b2821; --foreground: #eef2ee; --muted: #9db0a5; --border: #2a3a31;
+    --primary: #ff6a42; --primary-fg: #1a0a05; --brand: #4ade80; --brand-fg: #052e16;
+    --ok: #86efac; --ok-bg: #123221; --warn: #fcd34d; --warn-bg: #3a2c0b; --bad: #fca5a5; --bad-bg: #3b1414; --info: #93c5fd; --info-bg: #14233f; --ring: #ff6a42;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primaryfg: var(--primary-fg);
+  --color-brand: var(--brand);
+  --color-brandfg: var(--brand-fg);
+  --color-ok: var(--ok); --color-okbg: var(--ok-bg);
+  --color-warn: var(--warn); --color-warnbg: var(--warn-bg);
+  --color-bad: var(--bad); --color-badbg: var(--bad-bg);
+  --color-info: var(--info); --color-infobg: var(--info-bg);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+html { color-scheme: light dark; }
+body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

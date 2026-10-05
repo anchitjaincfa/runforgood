@@ -1,0 +1,23 @@
+// IDs are opaque strings (uuid in prod, readable slugs-ish in fixtures). Slugs are lowercase kebab.
+export type ListingId = string;
+export type EventId = string;
+export type EditionId = string;
+export type SeriesId = string;
+export type CharityId = string;
+export type ProgramId = string;
+export type UserId = string;
+export type ReportId = string;
+export type InquiryId = string;
+export type AlertId = string;
+export type PresetId = string;
+export type ImportId = string;
+export type ExtractionId = string;
+export type OutreachId = string;
+export type DuplicateId = string;
+export type ConflictId = string;
+export type SourceId = string;
+export type ClaimId = string;
+export type TemplateId = string;
+export type Iso = string; // ISO-8601 UTC timestamp, e.g. 2027-04-18T12:00:00.000Z
+export type IsoDate = string; // YYYY-MM-DD
+export type Minor = number; // integer minor currency units (cents/pence). NEVER decimals.

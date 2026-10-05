@@ -1,0 +1,1 @@
+Cache tags: `pub:listings`, `pub:listing:<id>`, `pub:race:<seriesSlug>`, `pub:charity:<slug>`, `pub:counters`, `pub:guides`. Dashboards: `dash:<charityId>:listings|inquiries|analytics`. Preview fixtures use no tags (always dynamic overlay).

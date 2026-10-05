@@ -1,0 +1,22 @@
+{
+  "integrator_only": [
+    "package.json", "package-lock.json", "tsconfig.json", "next.config.ts", "eslint.config.mjs", "postcss.config.mjs", "vitest.config.ts",
+    ".github/**", "src/contract/**", "src/fixtures/**", "src/components/ui/**", "src/app/layout.tsx", "src/app/globals.css", "src/proxy.ts",
+    "src/lib/env.ts", "supabase/migrations/**", "docs/OWNERSHIP.json", "docs/AUTHZ.md", "docs/CAPACITY.md", "docs/CONTRACT-RULES.md", "docs/requests/schema.json", "scripts/lint-migrations.mjs"
+  ],
+  "workstreams": {
+    "W1": ["supabase/proposals/**", "supabase/tests/**"],
+    "W2": ["src/lib/engine/**", "tests/engine/**"],
+    "W3": ["src/lib/repos/**", "src/lib/server/**", "tests/repos/**"],
+    "W4": ["src/components/system/**", "src/components/listings/**", "src/app/error.tsx", "src/app/not-found.tsx", "src/app/loading.tsx", "tests/components/**"],
+    "W5": ["src/app/page.tsx", "src/app/spots/**", "src/app/races/**", "src/app/charities/**", "src/app/compare/**", "src/app/saved/**"],
+    "W6": ["src/app/spot-finder/**", "src/app/fundraising-planner/**", "src/app/after-the-lottery/**", "src/app/report/**", "src/app/alerts/**"],
+    "W7": ["src/app/dashboard/**", "src/app/charity/**", "src/app/embed/**"],
+    "W8": ["src/app/admin/**", "src/app/organizer/**"],
+    "W9": ["src/app/api/**", "src/lib/actions/**", "src/app/sign-in/**"],
+    "W10": ["src/lib/email/**", "src/lib/jobs/**", "src/app/api/cron/**"],
+    "W11": ["src/app/guides/**", "src/app/methodology/**", "src/app/terms/**", "src/app/privacy/**", "src/app/feeds/**", "src/app/sitemap.ts", "src/app/robots.ts", "src/app/manifest.ts", "public/**"],
+    "W12": ["tests/e2e/**", "tests/a11y/**", "scripts/verify-*.mjs", "playwright.config.ts"]
+  },
+  "rule": "An agent writes ONLY inside its own prefixes. Anything else => append a JSON line to docs/requests/<ws>.jsonl. No new enums/deps/env vars/routes/analytics props."
+}
