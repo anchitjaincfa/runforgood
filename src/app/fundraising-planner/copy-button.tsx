@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { LiveRegion } from "@/components/system";
+import { LiveRegion } from "@/components/system/live-region";
 
 /** Copies `text`. Falls back to selecting a visible textarea when the Clipboard API is unavailable. No alert(). */
 export function CopyButton({ text, label }: { text: string; label: string }) {

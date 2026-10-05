@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Honeypot, Input, Select, Textarea } from "@/components/ui/field";
-import { ConsentNote, SimulatedNotice } from "@/components/system";
+import { ConsentNote, SimulatedNotice } from "@/components/system/page-header";
 import { REPORT_REASON } from "@/contract/enums";
 import { fieldError, IDLE, REPORT_REASON_LABEL, type FormState } from "@/components/runner/logic";
 import { reportAction } from "./actions";

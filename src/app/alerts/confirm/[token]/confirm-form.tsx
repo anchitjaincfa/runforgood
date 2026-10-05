@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { SimulatedNotice } from "@/components/system";
+import { SimulatedNotice } from "@/components/system/page-header";
 import { IDLE, type FormState } from "@/components/runner/logic";
 import { confirmAlertAction } from "../../actions";
 

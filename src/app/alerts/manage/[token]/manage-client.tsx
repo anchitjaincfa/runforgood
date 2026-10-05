@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { SimulatedNotice } from "@/components/system";
+import { SimulatedNotice } from "@/components/system/page-header";
 import type { AlertPrefs } from "@/contract/read-models";
 import { HOURS, IDLE, fieldError, hourLabel, type FormState } from "@/components/runner/logic";
 import { deleteAction, exportAction, unsubscribeAction, updatePrefsAction } from "../../actions";
