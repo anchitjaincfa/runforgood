@@ -28,6 +28,17 @@ function excerptAround(text: string, start: number, end: number): string {
   return text.slice(s, e).trim();
 }
 
+/** Text around a match, clipped at sentence boundaries so a keyword in the neighbouring sentence does not count. */
+function sentenceWindow(text: string, start: number, end: number): string {
+  let before = text.slice(Math.max(0, start - 80), start);
+  const cut = Math.max(before.lastIndexOf(". "), before.lastIndexOf("! "), before.lastIndexOf("? "));
+  if (cut >= 0) before = before.slice(cut + 2);
+  let after = text.slice(end, Math.min(text.length, end + 80));
+  const m = /[.!?]\s/.exec(after);
+  if (m) after = after.slice(0, m.index);
+  return `${before}${text.slice(start, end)}${after}`;
+}
+
 function pad2(n: number) { return String(n).padStart(2, "0"); }
 
 function validIso(y: number, m: number, d: number): string | undefined {
@@ -52,7 +63,7 @@ export function extractFieldsFromHtml(html: string, sourceUrl: string): Extracti
   let m: RegExpExecArray | null;
   while ((m = moneyRe.exec(text)) !== null && out.length < 200) {
     const start = m.index, end = start + m[0].length;
-    const around = text.slice(Math.max(0, start - 80), Math.min(text.length, end + 80)).toLowerCase();
+    const around = sentenceWindow(text, start, end).toLowerCase();
     const strong = /minimum/.test(around);
     const weak = /raise|fundrais/.test(around);
     if (!strong && !weak) continue;
