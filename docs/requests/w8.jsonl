@@ -1,0 +1,1 @@
+{"ws":"W8","file":"src/contract/read-models.ts","change":"Add `id: string` to AdminCharityRow (and populate it in src/lib/repos/admin.ts charityRows) so adminVerifyCharity can be driven from the row. W8 currently maps slug->id via buildDataset() as a fixture-only workaround.","reason":"AdminCharityRow has only slug; adminVerifyCharityCommand needs charityId.","kind":"contract"}
