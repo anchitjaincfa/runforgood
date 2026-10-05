@@ -17,6 +17,7 @@ describe("overlay secret (E)", () => {
     const o = emptyOverlay(); o.saved = ["x"];
     const enc = encodeOverlay(o); // signed with the dev fallback
     for (const env of ["preview", "production"]) {
+      resetCookies();
       vi.stubEnv("VERCEL_ENV", env);
       vi.stubEnv("RFG_PREVIEW_SECRET", "");
       expect(overlayStatus()).toBe("disabled:no-secret");

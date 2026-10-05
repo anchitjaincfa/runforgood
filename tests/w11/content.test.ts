@@ -48,8 +48,7 @@ describe("pages smoke", () => {
     const html = renderToStaticMarkup(el);
     expect(html).toContain("Do you sell bibs?");
     expect(html).toContain("FAQPage");
-    const missing = await page({ params: Promise.resolve({ slug: "nope" }) } as never);
-    expect(renderToStaticMarkup(missing)).toContain("not found");
+    await expect(page({ params: Promise.resolve({ slug: "nope" }) } as never)).rejects.toMatchObject({ digest: expect.stringContaining("404") });
   });
   it("methodology renders disclosure text", async () => {
     const html = renderToStaticMarkup((await import("@/app/methodology/page")).default());
