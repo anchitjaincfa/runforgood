@@ -43,6 +43,7 @@ const blank = (s: string | undefined): s is undefined => s === undefined || s.tr
 /** datetime-local ("YYYY-MM-DDTHH:mm", treated as UTC) -> ISO; undefined when blank; null when invalid. */
 export function localToIso(v: string | undefined): string | undefined | null {
   if (blank(v)) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v.trim())) return null;
   const t = Date.parse(`${v.trim().slice(0, 16)}:00Z`);
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 }

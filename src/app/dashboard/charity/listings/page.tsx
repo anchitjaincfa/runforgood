@@ -8,6 +8,7 @@ import { call } from "@/lib/repos";
 import { confirmTokenFor } from "@/lib/repos/tokens";
 import { getCtx } from "@/lib/server/ctx";
 import { ROUTES } from "@/contract/routes";
+import type { AdminListingRow } from "@/contract/read-models";
 import { ErrorView } from "@/components/charity/guard";
 import { ListingRowActions } from "@/components/charity/listing-row-actions";
 import { InviteForm } from "@/components/charity/invite-form";
@@ -53,7 +54,7 @@ export default async function MyListingsPage(props: PageProps<"/dashboard/charit
           <ListingTable
             listings={rows}
             caption="My charity's listings"
-            renderActions={(l) => (
+            renderActions={(row) => { const l = row as AdminListingRow; return (
               <div className="min-w-56 space-y-2">
                 <p className="text-xs text-muted">{nudgeText(l.trust.lastConfirmedAt, ctx.now)}{l.hidden ? " · Hidden by a moderator" : ""}{l.disputed ? " · Disputed" : ""}</p>
                 <ListingRowActions listingId={l.id} name={`${l.race.name} ${l.race.year}`} />
@@ -64,7 +65,7 @@ export default async function MyListingsPage(props: PageProps<"/dashboard/charit
                   <Link href={ROUTES.confirmListing(confirmTokenFor(l.id))} className="break-all underline">{ROUTES.confirmListing(confirmTokenFor(l.id))}</Link>
                 </details>
               </div>
-            )}
+            ); }}
           />
         )}
         {res.meta?.nextCursor ? <LoadMoreLink href={`${ROUTES.dash.listings()}?cursor=${encodeURIComponent(res.meta.nextCursor)}`} label="Load more listings" /> : null}

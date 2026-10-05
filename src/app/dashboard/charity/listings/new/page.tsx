@@ -10,6 +10,8 @@ import { eventOptions } from "@/components/charity/logic";
 export const metadata: Metadata = { title: "New listing" };
 
 export default async function NewListingPage() {
+  const me = await call("getMyCharity", {});
+  if (!me.ok) return <ErrorView error={me.error} />;
   const races = await call("listRaces", {});
   if (!races.ok) return <ErrorView error={races.error} />;
   const events = eventOptions(races.data);

@@ -120,7 +120,7 @@ describe("public pages", () => {
     const out = await html(Page());
     expect(out).toContain("Email domain match");
     expect(out).toContain("Admin verified");
-    expect(out).toContain("we only check the format");
+    expect(out).toContain("We only check the format");
   });
   it("confirm page: valid token => summary + three buttons; invalid => friendly empty state", async () => {
     const { default: Page } = await import("@/app/charity/confirm/[token]/page");
