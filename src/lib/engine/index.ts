@@ -1,6 +1,6 @@
 export { indexDataset, type DatasetIndex } from "./dataset";
 export { parseListingQuery, serializeListingQuery } from "./query";
-export { deriveFreshness, trustLabel, isPublicVisible, isConfirmedAccepting, isUnknownPartner } from "./trust";
+export { deriveFreshness, trustLabel, isPublicVisible, isConfirmedAccepting, isUnknownPartner, isActionableAvailability, isActionableSummary } from "./trust";
 export {
   toListingSummary, toListingDetail, computeCounters, closingSoon, racePageView, raceIndex, charityCard, charityPageView,
 } from "./builders";

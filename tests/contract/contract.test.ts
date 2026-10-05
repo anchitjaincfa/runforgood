@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OPERATIONS, FEATURES, ROUTE_PATTERNS, ANALYTICS_EVENTS, EMAIL_POLICY, resolveRuntime, listingQuerySchema, fail, ok, ERROR_CODES, HTTP_STATUS, createInquiryCommand, E } from "@/contract";
+import { OPERATIONS, FEATURES, ROUTE_PATTERNS, ANALYTICS_EVENTS, EMAIL_POLICY, resolveRuntime, SUPABASE_REPO_IMPLEMENTED, listingQuerySchema, fail, ok, ERROR_CODES, HTTP_STATUS, createInquiryCommand, E } from "@/contract";
 import { buildDataset, GOLDEN, FIXTURE_NOW } from "@/fixtures";
 
 describe("operation inventory ↔ feature matrix", () => {
@@ -44,7 +44,7 @@ describe("email policy", () => {
 describe("env guard fails closed", () => {
   it("preview never writes", () => { const r = resolveRuntime({ VERCEL_ENV: "preview", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_PROJECT_REF: "abc", RFG_EXPECTED_SUPABASE_REF: "abc", RFG_ENABLE_LIVE_WRITES: "1" }); expect(r.writeCapable).toBe(false); expect(r.adapter).toBe("fixture"); expect(r.mode).toBe("demo"); });
   it("prod with mismatched ref fails closed", () => { const r = resolveRuntime({ VERCEL_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_PROJECT_REF: "abc", RFG_EXPECTED_SUPABASE_REF: "zzz", RFG_ENABLE_LIVE_WRITES: "1" }); expect(r.writeCapable).toBe(false); expect(r.adapter).toBe("fixture"); });
-  it("prod with all conditions writes (demo mode unless live flag)", () => { const r = resolveRuntime({ VERCEL_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_PROJECT_REF: "abc", RFG_EXPECTED_SUPABASE_REF: "abc", RFG_ENABLE_LIVE_WRITES: "1" }); expect(r.writeCapable).toBe(true); expect(r.adapter).toBe("supabase"); expect(r.mode).toBe("demo"); expect(r.mail).toBe("sink"); });
+  it("prod with all conditions stays fixture/demo until a SupabaseRepo exists", () => { const r = resolveRuntime({ VERCEL_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_PROJECT_REF: "abc", RFG_EXPECTED_SUPABASE_REF: "abc", RFG_ENABLE_LIVE_WRITES: "1", RFG_LIVE_MODE: "1", RESEND_API_KEY: "r" }); expect(SUPABASE_REPO_IMPLEMENTED).toBe(false); expect(r.adapter).toBe("fixture"); expect(r.mode).toBe("demo"); expect(r.writeCapable).toBe(false); expect(r.mail).toBe("sink"); expect(r.reasons).toContain("supabase-repo-not-implemented"); });
 });
 
 describe("fixture dataset integrity", () => {

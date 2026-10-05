@@ -24,7 +24,7 @@ async function firstListing() {
 }
 
 describe("GET /api/v1/listings", () => {
-  it("returns demo rows with notice, cache and CORS", async () => {
+  it("returns demo rows with notice, no-store and CORS", async () => {
     const res = await listings.GET(new Request("http://localhost/api/v1/listings?limit=3"));
     expect(res.status).toBe(200);
     const j = await res.json();
@@ -33,7 +33,7 @@ describe("GET /api/v1/listings", () => {
     expect(j.data.items.every((i: { isDemo: boolean }) => i.isDemo === true)).toBe(true);
     expect(j.meta.notice).toBe("Demo data — not for production use");
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
-    expect(res.headers.get("cache-control")).toContain("s-maxage=60");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("x-request-id")).toBeTruthy();
   });
   it("paginates with meta.nextCursor", async () => {
@@ -67,7 +67,7 @@ describe("write routes", () => {
     expect(res.status).toBe(200);
     expect(j.ok).toBe(true);
     expect(j.meta.simulated).toBe(true);
-    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });
   it("validation errors give fieldErrors", async () => {
@@ -132,7 +132,7 @@ describe("health", () => {
     expect(j.data.runtime).toMatchObject({ adapter: "fixture", mode: "demo", writeCapable: false });
     expect(Array.isArray(j.data.runtime.reasons)).toBe(true);
     expect(JSON.stringify(j)).not.toMatch(/SECRET|SERVICE_ROLE|API_KEY/i);
-    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 });
 

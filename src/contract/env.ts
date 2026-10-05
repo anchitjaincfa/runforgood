@@ -14,6 +14,8 @@ export type Runtime = {
   llm: boolean;
   reasons: string[]; // why we fell closed (for /api/v1/health + admin)
 };
+/** Flip to true ONLY when a real SupabaseRepo exists. Until then the runtime never selects supabase/live. */
+export const SUPABASE_REPO_IMPLEMENTED = false;
 export function resolveRuntime(env: RuntimeEnv): Runtime {
   const reasons: string[] = [];
   const isProd = env.VERCEL_ENV === "production";
@@ -23,9 +25,10 @@ export function resolveRuntime(env: RuntimeEnv): Runtime {
   if (!hasSupabase) reasons.push("supabase-credentials-missing");
   if (hasSupabase && !refMatches) reasons.push("supabase-ref-mismatch");
   if (env.RFG_ENABLE_LIVE_WRITES !== "1") reasons.push("live-writes-flag-off");
+  if (!SUPABASE_REPO_IMPLEMENTED) reasons.push("supabase-repo-not-implemented");
   const writeCapable = reasons.length === 0;
   // Reads may use Supabase in any env where credentials+ref match (production reads seeded demo data); previews stay on fixtures.
-  const adapter = isProd && hasSupabase && refMatches ? "supabase" : "fixture";
+  const adapter: "fixture" | "supabase" = SUPABASE_REPO_IMPLEMENTED && isProd && hasSupabase && refMatches ? "supabase" : "fixture";
   return {
     adapter, writeCapable,
     mode: env.RFG_LIVE_MODE === "1" && writeCapable ? "live" : "demo",

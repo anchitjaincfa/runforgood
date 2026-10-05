@@ -10,6 +10,7 @@ export type Ctx = {
   sessionId: string; // anonymous session id (analytics, saved items, preview overlay)
   mode: "demo" | "live";
   now: Iso; // injected clock for deterministic tests
+  clientKey?: string; // server-derived salted hash of the client IP (never the raw IP); rate-limit key
 };
 
 export type Repo = { [K in OperationName]: (ctx: Ctx, input: OperationMap[K]["input"]) => Promise<ApiResult<OperationMap[K]["output"]>> };

@@ -3,7 +3,7 @@ import type {
 } from "@/contract";
 import type { ListingRow } from "@/contract/models";
 import { ctxOf, type DatasetIndex } from "./dataset";
-import { deriveFreshness, isConfirmedAccepting, isPublicVisible, isUnknownPartner, trustLabel } from "./trust";
+import { deriveFreshness, isActionableAvailability, isConfirmedAccepting, isPublicVisible, isUnknownPartner, trustLabel } from "./trust";
 
 const opt = <K extends string, V>(k: K, v: V | undefined): { [P in K]?: V } =>
   (v === undefined ? {} : { [k]: v }) as { [P in K]?: V };
@@ -115,8 +115,7 @@ export function computeCounters(idx: DatasetIndex, now: Iso): CountersView {
 export function closingSoon(idx: DatasetIndex, now: Iso, limit: number): ListingSummary[] {
   return visibleListings(idx, now)
     .filter((l) =>
-      l.listingKind !== "official_roster_only" && !!l.deadlineAt && Date.parse(l.deadlineAt) >= Date.parse(now) &&
-      (l.applicationStatus === "accepting" || l.applicationStatus === "waitlist"))
+      !!l.deadlineAt && Date.parse(l.deadlineAt) >= Date.parse(now) && isActionableAvailability(l, now))
     .sort(byDeadlineThenId)
     .slice(0, Math.max(0, limit))
     .map((l) => toListingSummary(idx, l, now));
@@ -171,7 +170,7 @@ export function raceIndex(idx: DatasetIndex, now: Iso): RaceIndexItem[] {
       const rows = vis.filter((l) => edIds.has(ctxOf(idx, l).edition.id));
       return {
         seriesSlug: s.slug, name: s.name, city: s.city, countryCode: s.countryCode,
-        editions: eds.map((e) => ({ year: e.year, status: e.status, startAt: e.startAt, eventSlugs: idx.ds.events.filter((ev) => ev.editionId === e.id).map((ev) => ev.slug) })),
+        editions: eds.map((e) => ({ year: e.year, status: e.status, startAt: e.startAt, eventSlugs: idx.ds.events.filter((ev) => ev.editionId === e.id).map((ev) => ev.slug), events: idx.ds.events.filter((ev) => ev.editionId === e.id).map((ev) => ({ eventId: ev.id, slug: ev.slug, kind: ev.kind })) })),
         ...countsFor(rows, now),
       };
     });
@@ -179,8 +178,7 @@ export function raceIndex(idx: DatasetIndex, now: Iso): RaceIndexItem[] {
 
 function openCount(idx: DatasetIndex, charityId: string, now: Iso): number {
   return visibleListings(idx, now).filter((l) =>
-    ctxOf(idx, l).charity.id === charityId && l.listingKind !== "official_roster_only" &&
-    (l.applicationStatus === "accepting" || l.applicationStatus === "waitlist")).length;
+    ctxOf(idx, l).charity.id === charityId && isActionableAvailability(l, now)).length;
 }
 
 export function charityCard(idx: DatasetIndex, charityId: string, now: Iso): CharityCard {

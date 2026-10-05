@@ -131,16 +131,11 @@ export const LISTING_ENUMS = { kinds: LISTING_KIND, statuses: APPLICATION_STATUS
 
 // ---- event options
 export type EventOption = { id: string; label: string };
-/**
- * GAP: no read model exposes event ids (listRaces gives series/year/eventSlugs only). The fixture adapter builds ids as
- * `ev-<seriesSlug>-<year>-<eventSlug>`; this is the ONLY place that assumes that format (see docs/requests/w7.jsonl).
- */
-export function eventIdFor(seriesSlug: string, year: number, eventSlug: string): string { return `ev-${seriesSlug}-${year}-${eventSlug}`; }
 export function eventOptions(races: RaceIndexItem[]): EventOption[] {
   const out: EventOption[] = [];
   for (const r of races) for (const ed of r.editions) {
     if (ed.status === "past") continue;
-    for (const slug of ed.eventSlugs) out.push({ id: eventIdFor(r.seriesSlug, ed.year, slug), label: `${r.name} ${ed.year} — ${slug}` });
+    for (const ev of ed.events) out.push({ id: ev.eventId, label: `${r.name} ${ed.year} — ${ev.slug}` });
   }
   return out;
 }

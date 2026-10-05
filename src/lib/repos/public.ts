@@ -73,7 +73,7 @@ export const publicOps = {
   async getFeedListings(ctx) {
     const st = await loadState(ctx);
     const page = E.searchListings(st.idx, { race: [], year: [], event: [], cause: [], kind: [], applicationStatus: [], inventory: [], currency: [], size: [], month: [], availableOnly: false, includeStale: false, sort: "deadline_asc", view: "cards", limit: 50 }, ctx.now);
-    return ok(page.items.filter((s) => !s.isDemo).map((listing) => ({ listing, updatedAt: listing.trust.lastConfirmedAt ?? ctx.now })));
+    return ok(page.items.filter((s) => { const row = st.idx.listingById.get(s.id); return !s.isDemo && !!row && E.isActionableAvailability(row, ctx.now); }).map((listing) => ({ listing, updatedAt: listing.trust.lastConfirmedAt ?? ctx.now })));
   },
   async getEmbedListings(ctx, input) {
     const st = await loadState(ctx);

@@ -55,9 +55,6 @@ test("smoke: unknown listing/race/charity/guide pages render a not-found state a
 });
 
 test("smoke: unknown dynamic routes answer with HTTP 404 (not a soft 200)", async ({ request }) => {
-  // PRODUCT BUG (docs/requests/w12.jsonl): a route-level loading.tsx makes Next stream a 200 before notFound() runs, so these are soft-404s.
-  // Expected failure; remove the marker once the product returns real 404s.
-  test.fail(true, "soft-404: not-found pages are served with status 200 (see docs/requests/w12.jsonl)");
   for (const route of ["/spots/definitely-not-a-listing", "/races/nope/2026/marathon", "/charities/nope", "/guides/nope"]) {
     const res = await request.get(route);
     expect(res.status(), route).toBe(404);

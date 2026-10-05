@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { z } from "zod";
 import type { FixtureDataset, ListingRow } from "@/contract/models";
 import { FIXTURE_NOW } from "@/fixtures";
 
@@ -16,6 +17,8 @@ export type Overlay = {
   alerts: { id: string; confirmed: boolean }[];
   signals: { listingId: string; signal: string }[];
   outcomes: { listingId: string; outcome: string }[];
+  /** ids (short hashes) of one-time confirmation tokens already consumed in this session (bounded). */
+  usedTokens: string[];
 };
 
 export const OVERLAY_COOKIE = "rf_preview";
@@ -23,11 +26,21 @@ export const OVERLAY_TTL_MS = 30 * 60 * 1000;
 export const OVERLAY_MAX_BYTES = 3500;
 const DEMO_SECRET = "run-for-good-demo-overlay-secret-not-for-production";
 
-const secret = () => process.env.RFG_PREVIEW_SECRET || DEMO_SECRET;
+export type OverlayStatus = "enabled" | "disabled:no-secret";
+const isDeployed = () => process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+/** The hard-coded fallback exists ONLY for local development and tests; deployed environments need RFG_PREVIEW_SECRET or the overlay is off. */
+function secretOrUndefined(): string | undefined {
+  const s = process.env.RFG_PREVIEW_SECRET;
+  if (s) return s;
+  if (isDeployed()) return undefined;
+  return process.env.NODE_ENV === "test" || process.env.NODE_ENV === "development" ? DEMO_SECRET : undefined;
+}
+export function overlayStatus(): OverlayStatus { return secretOrUndefined() ? "enabled" : "disabled:no-secret"; }
+const secret = () => secretOrUndefined() ?? "";
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 
 export function emptyOverlay(nowMs: number = Date.now()): Overlay {
-  return { v: 1, exp: nowMs + OVERLAY_TTL_MS, saved: [], presets: [], confirmations: {}, listingPatches: {}, reports: [], inquiries: [], claims: [], adminDecisions: {}, alerts: [], signals: [], outcomes: [] };
+  return { v: 1, exp: nowMs + OVERLAY_TTL_MS, saved: [], presets: [], confirmations: {}, listingPatches: {}, reports: [], inquiries: [], claims: [], adminDecisions: {}, alerts: [], signals: [], outcomes: [], usedTokens: [] };
 }
 
 function sign(payload: string, key: string): string {
@@ -38,7 +51,7 @@ type Collection = { size(): number; dropOldest(): void };
 function collections(o: Overlay): Collection[] {
   const arr = <T,>(a: T[]): Collection => ({ size: () => a.length, dropOldest: () => void a.shift() });
   const rec = <T,>(r: Record<string, T>): Collection => ({ size: () => Object.keys(r).length, dropOldest: () => { const k = Object.keys(r)[0]; if (k !== undefined) delete r[k]; } });
-  return [arr(o.saved), arr(o.presets), rec(o.confirmations), rec(o.listingPatches), arr(o.reports), arr(o.inquiries), arr(o.claims), rec(o.adminDecisions), arr(o.alerts), arr(o.signals), arr(o.outcomes)];
+  return [arr(o.saved), arr(o.presets), rec(o.confirmations), rec(o.listingPatches), arr(o.reports), arr(o.inquiries), arr(o.claims), rec(o.adminDecisions), arr(o.alerts), arr(o.signals), arr(o.outcomes), arr(o.usedTokens)];
 }
 
 /** Serialise + sign. Evicts oldest entries (from the largest collections first) until the cookie value is <= OVERLAY_MAX_BYTES. Mutates a copy. */
@@ -58,9 +71,31 @@ export function encodeOverlay(input: Overlay, key: string = secret()): string {
   return out;
 }
 
+const sid = z.string().max(80);
+const short = z.string().max(60);
+const cap = <T extends z.ZodType>(s: T, n: number) => z.array(s).max(n);
+const recCap = <V extends z.ZodType>(v: V, n: number) => z.record(sid, v).refine((r) => Object.keys(r).length <= n, "too many entries");
+/** Strict bounds for a decoded overlay. Anything outside is dropped (=> empty overlay). */
+export const overlaySchema = z.strictObject({
+  v: z.literal(1), exp: z.number().finite(),
+  saved: cap(sid, 200),
+  presets: cap(z.object({ id: sid, name: short, query: z.record(z.string().max(40), z.unknown()) }), 30),
+  confirmations: recCap(z.object({ status: short, at: short }), 100),
+  listingPatches: recCap(z.object({ applicationStatus: short.optional(), inventoryLevel: short.optional(), lastConfirmedAt: short.optional(), deadlineAt: short.optional() }), 100),
+  reports: cap(z.object({ id: sid, listingId: sid, reason: short, at: short }), 100),
+  inquiries: cap(z.object({ id: sid, listingId: sid, at: short }), 100),
+  claims: cap(z.object({ id: sid, name: short, at: short }), 30),
+  adminDecisions: recCap(short, 300),
+  alerts: cap(z.object({ id: sid, confirmed: z.boolean() }), 30),
+  signals: cap(z.object({ listingId: sid, signal: short }), 100),
+  outcomes: cap(z.object({ listingId: sid, outcome: short }), 100),
+  usedTokens: cap(sid, 60),
+}).partial({ saved: true, presets: true, confirmations: true, listingPatches: true, reports: true, inquiries: true, claims: true, adminDecisions: true, alerts: true, signals: true, outcomes: true, usedTokens: true });
+
 /** Verify + parse. Any tamper / malformed / expired value yields an EMPTY overlay (never throws). */
 export function decodeOverlay(value: string | undefined, nowMs: number = Date.now(), key: string = secret()): Overlay {
   const empty = () => emptyOverlay(nowMs);
+  if (!key) return empty(); // overlay disabled (no secret in a deployed environment)
   if (!value || value.length > OVERLAY_MAX_BYTES + 200) return empty();
   const dot = value.indexOf(".");
   if (dot < 1) return empty();
@@ -70,16 +105,19 @@ export function decodeOverlay(value: string | undefined, nowMs: number = Date.no
   const a = Buffer.from(mac); const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return empty();
   try {
-    const o = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Overlay;
-    if (!o || o.v !== 1 || typeof o.exp !== "number" || o.exp < nowMs) return empty();
+    const parsed = overlaySchema.safeParse(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+    if (!parsed.success) return empty();
+    const o = parsed.data;
+    if (o.exp < nowMs) return empty();
     const base = empty();
-    return { ...base, ...o, exp: o.exp };
+    return { ...base, ...(o as Partial<Overlay>), exp: o.exp };
   } catch {
     return empty();
   }
 }
 
 export async function readOverlay(): Promise<Overlay> {
+  if (overlayStatus() !== "enabled") return emptyOverlay();
   try {
     const jar = await cookies();
     return decodeOverlay(jar.get(OVERLAY_COOKIE)?.value);
@@ -90,6 +128,7 @@ export async function readOverlay(): Promise<Overlay> {
 
 /** Only effective in route handlers / server actions. In render phase cookies() is read-only: swallowed. */
 export async function writeOverlay(o: Overlay): Promise<void> {
+  if (overlayStatus() !== "enabled") return;
   try {
     const jar = await cookies();
     const fresh: Overlay = { ...o, exp: Date.now() + OVERLAY_TTL_MS };

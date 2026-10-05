@@ -1,7 +1,7 @@
 import type { AlertFrequency } from "@/contract/enums";
 import type { ListingSummary } from "@/contract/read-models";
 import { listingQuerySchema, type ListingQuery } from "@/contract/query";
-import { formatInTz, searchListings, type DatasetIndex } from "@/lib/engine";
+import { formatInTz, isActionableAvailability, searchListings, type DatasetIndex } from "@/lib/engine";
 import { idempotencyKey } from "./policy";
 import type { DigestItem, TemplateData } from "./templates";
 
@@ -74,8 +74,8 @@ function toItem(s: ListingSummary, now: string, reason: string): DigestItem {
 function matches(idx: DatasetIndex, a: DigestAlert, now: string): ListingSummary[] | undefined {
   const parsed = listingQuerySchema.safeParse({ ...a.query, cursor: undefined, limit: 50 });
   if (!parsed.success) return undefined;
-  // Availability digests never include roster-only listings: their availability is unknown.
-  return searchListings(idx, parsed.data, now).items.filter((s) => s.listingKind !== "official_roster_only");
+  // Availability digests only include actionable listings (not roster-only, disputed, stale, expired, closed or unknown-inventory).
+  return searchListings(idx, parsed.data, now).items.filter((s) => { const row = idx.listingById.get(s.id); return !!row && isActionableAvailability(row, now); });
 }
 
 function build(idx: DatasetIndex, alerts: DigestAlert[], now: string, kind: "daily" | "deadline"): DigestResult {

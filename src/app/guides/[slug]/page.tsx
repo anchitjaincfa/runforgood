@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { call } from "@/lib/repos";
 import { ROUTES } from "@/contract/routes";
-import { PageHeader, ErrorState, EmptyState } from "@/components/system";
+import { PageHeader, ErrorState } from "@/components/system";
 import { GuideArticle, JsonLd, breadcrumbJsonLd, faqJsonLd } from "@/components/content";
 
 export async function generateMetadata(props: PageProps<"/guides/[slug]">): Promise<Metadata> {
@@ -15,7 +16,7 @@ export default async function GuidePage(props: PageProps<"/guides/[slug]">) {
   const { slug } = await props.params;
   const [res, all] = await Promise.all([call("getGuide", { slug }), call("listGuides", {})]);
   if (!res.ok) {
-    if (res.error.code === "NOT_FOUND") return <EmptyState title="Guide not found" body="That guide does not exist. Try the guides index." />;
+    if (res.error.code === "NOT_FOUND") notFound();
     return <ErrorState error={res.error} />;
   }
   const guide = res.data;

@@ -3,7 +3,7 @@ import { resetCookies } from "../repos/cookie-mock";
 import { listingInput, updateListingCommand, claimCharityCommand, confirmListingCommand } from "@/contract/commands";
 import {
   formToCreateInput, formToUpdateInput, formToListingBody, listingToFormValues, mapFieldErrors, localToIso, isoToLocal, majorToMinor, minorToMajor,
-  needsNudge, nudgeText, filledSummary, eventOptions, eventIdFor, buildReply, barPct, funnelRows, embedSnippets, parseEmbedParams, csvTemplate,
+  needsNudge, nudgeText, filledSummary, eventOptions, buildReply, barPct, funnelRows, embedSnippets, parseEmbedParams, csvTemplate,
   IMPORT_COLUMNS, IMPORT_REQUIRED, claimToInput, confirmInput, explainFailedExtraction, SAMPLE_EXTRACT_URL, confidenceLabel, rowSummary, NUDGE_DAYS,
 } from "@/components/charity/logic";
 import { buildDataset, FIXTURE_NOW } from "@/fixtures";
@@ -107,14 +107,14 @@ describe("nudges and summaries", () => {
   });
 });
 
-describe("event options (derived ids)", () => {
-  it("every derived id exists in the fixture dataset (tripwire for the id-format assumption)", () => {
+describe("event options (real event ids from the read model)", () => {
+  it("every option id is the real event id from the dataset in the fixture dataset (tripwire for the id-format assumption)", () => {
     const ds = buildDataset();
     const ids = new Set(ds.events.map((e) => e.id));
     const opts = eventOptions(raceIndex(indexDataset(ds), FIXTURE_NOW));
     expect(opts.length).toBeGreaterThan(0);
     for (const o of opts) expect(ids.has(o.id), o.id).toBe(true);
-    expect(eventIdFor("nyc-marathon", 2026, "marathon")).toBe("ev-nyc-marathon-2026-marathon");
+    expect(opts.every((o) => o.label.includes(" — "))).toBe(true);
   });
 });
 

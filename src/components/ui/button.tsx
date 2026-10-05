@@ -7,7 +7,7 @@ const V: Record<Variant, string> = {
   primary: "bg-primary text-primaryfg hover:opacity-90",
   secondary: "bg-surface border border-border text-foreground hover:bg-surface2",
   ghost: "text-foreground hover:bg-surface2",
-  danger: "bg-bad text-white hover:opacity-90",
+  danger: "bg-bad text-badbg hover:opacity-90",
 };
 const base = "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none min-h-10";
 export function Button({ variant = "primary", className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {

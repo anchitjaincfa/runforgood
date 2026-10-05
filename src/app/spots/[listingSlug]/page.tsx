@@ -5,7 +5,7 @@ import { CostBreakdown, ApplyBox, EvidenceList, PolicyList, SaveButton, SignalsB
 import { Breadcrumbs, SectionHeading, ShareButton } from "@/components/system";
 import { ButtonLink } from "@/components/ui/button";
 import { ROUTES } from "@/contract/routes";
-import { formatMoney } from "@/lib/engine";
+import { formatMoney, isActionableSummary } from "@/lib/engine";
 import { call } from "@/lib/repos";
 import { decisionTrace, listingJsonLd, safeJsonLd } from "@/components/discovery/logic";
 import { ResultError } from "@/components/discovery/result-error";
@@ -52,7 +52,7 @@ export default async function SpotDetailPage(props: PageProps<"/spots/[listingSl
         <div className="flex flex-wrap items-center gap-2">
           <SaveButton listingId={d.id} saved={isSaved} action={toggleSaveAction} name={name} />
           <ShareButton title={name} text={`Charity spot: ${name}`} />
-          {d.deadlineAt ? <a href={`${ROUTES.spot(d.slug)}/ics`} download className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface2">Add deadline to calendar</a> : null}
+          {d.deadlineAt && !d.isDemo && isActionableSummary(d) ? <a href={`${ROUTES.spot(d.slug)}/ics`} download className="inline-flex min-h-10 items-center rounded-lg border border-border px-3 text-sm hover:bg-surface2">Add deadline to calendar</a> : null}
           <ButtonLink href={ROUTES.fundraisingPlanner(d.slug)} variant="secondary">Plan the fundraising</ButtonLink>
           <ButtonLink href={ROUTES.report(d.slug)} variant="ghost">Report a problem</ButtonLink>
         </div>
@@ -90,11 +90,10 @@ export default async function SpotDetailPage(props: PageProps<"/spots/[listingSl
         <ul className="list-disc pl-5 text-sm">{trace.map((t) => <li key={t}>{t}</li>)}</ul>
       </section>
 
-      <section aria-labelledby="community-heading" className="space-y-3">
-        <SectionHeading id="community-heading">Community signals</SectionHeading>
+      <div className="space-y-3">
         <SignalsBar signals={d.communitySignals} />
         <SignalButtons listingId={d.id} signals={d.communitySignals} />
-      </section>
+      </div>
 
       <section aria-labelledby="alt-heading" className="space-y-2">
         <SectionHeading id="alt-heading">Other ways to register</SectionHeading>
