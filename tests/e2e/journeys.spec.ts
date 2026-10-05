@@ -17,7 +17,7 @@ test.describe("(1) board", () => {
 
     // checkbox filter: availableOnly
     await page.getByLabel("Confirmed available only").click(); // controlled checkbox: state follows the URL, so click (not check)
-    await expect(page).toHaveURL(/availableOnly=true/);
+    await expect(page).toHaveURL(/availableOnly=1/);
     await expect.poll(() => countOf(page)).toBeLessThan(all);
     const avail = await countOf(page);
 

@@ -26,7 +26,7 @@ test("drawer filters apply and the page is still usable afterwards", async ({ pa
   await settle(page);
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("dialog", { name: "Filters" }).getByLabel("Confirmed available only").click();
-  await expect(page).toHaveURL(/availableOnly=true/);
+  await expect(page).toHaveURL(/availableOnly=1/);
   await page.getByRole("button", { name: "Show results" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("button", { name: /^Filters \(1 active\)/ })).toBeVisible();
