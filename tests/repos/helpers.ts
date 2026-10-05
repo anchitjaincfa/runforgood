@@ -16,6 +16,6 @@ export function mkDeps(over: Partial<CallDeps> = {}): CallDeps {
   return { repo: getRepo(), limiter: createLimiter(() => 0), runtime: PREVIEW_RUNTIME, ...over };
 }
 /** call an op as `role` with a fresh limiter by default */
-export function as(role: Role, op: OperationName, input: unknown, deps: CallDeps = mkDeps(), ctx: Ctx = ctxFor(role)) {
+export function as<K extends OperationName>(role: Role, op: K, input: unknown, deps: CallDeps = mkDeps(), ctx: Ctx = ctxFor(role)) {
   return callWith(deps, ctx, op, input);
 }
