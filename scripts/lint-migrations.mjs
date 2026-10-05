@@ -12,12 +12,15 @@ export function lintSql(files) {
   const joined = all.map((f) => f.sql).join("\n;\n");
 
   // tables in our schemas need RLS enabled
+  // schema-wide loops: `for r in select ... where nspname = 'runforgood_x' ... execute format('alter table runforgood_x.%I enable row level security'` cover every table in that schema
+  const loopSchemas = new Set();
+  for (const m of joined.matchAll(/nspname\s*=\s*'(runforgood_\w+)'[\s\S]{0,600}?alter\s+table\s+\1\.%i\s+enable\s+row\s+level\s+security/g)) loopSchemas.add(m[1]);
   const tableRe = /create\s+table\s+(?:if\s+not\s+exists\s+)?(runforgood_\w+\.\w+)/g;
   for (const m of joined.matchAll(tableRe)) {
     stats.tables++;
     const t = m[1];
     const esc = t.replace(".", "\\.");
-    if (!new RegExp(`alter\\s+table\\s+(?:only\\s+)?${esc}\\s+enable\\s+row\\s+level\\s+security`).test(joined)) errors.push(`RLS not enabled on ${t}`);
+    if (!loopSchemas.has(t.split(".")[0]) && !new RegExp(`alter\\s+table\\s+(?:only\\s+)?${esc}\\s+enable\\s+row\\s+level\\s+security`).test(joined)) errors.push(`RLS not enabled on ${t}`);
   }
   // views in runforgood_api must be security_invoker
   const viewRe = /create\s+(?:or\s+replace\s+)?view\s+(runforgood_\w+\.\w+)\s*(with\s*\(([^)]*)\))?/g;
