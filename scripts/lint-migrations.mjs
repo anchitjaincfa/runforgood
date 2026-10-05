@@ -37,9 +37,26 @@ export function lintSql(files) {
       if (!/set\s+search_path\s*(=|to)/.test(header)) errors.push(`SECURITY DEFINER ${m[1]} lacks SET search_path`);
     }
   }
-  // no grants on private schema to anon/authenticated/public
-  for (const m of joined.matchAll(/grant\s+[^;]*?runforgood_private[^;]*?\s+to\s+([^;]+);/g)) {
-    if (/\b(anon|authenticated|public)\b/.test(m[1])) errors.push(`grant on runforgood_private to ${m[1].trim()}`);
+  // grants on the private schema: anon may only SELECT allowlisted catalog tables; authenticated may never get ALL/TRUNCATE/schema-wide table grants; nobody via PUBLIC
+  const ANON_SELECT_OK = new Set(["race_series", "race_edition", "race_event", "charity", "charity_program", "listing", "listing_evidence"]);
+  for (const st of joined.split(";")) {
+    const m = st.match(/^\s*grant\s+([\s\S]*?)\s+on\s+([\s\S]*?)\s+to\s+([\s\S]+)$/);
+    if (!m) continue;
+    const [, privs, obj, roles] = m;
+    if (!/runforgood_private/.test(obj)) continue;
+    if (/^\s*(function|sequence)\b/.test(obj) || /^\s*schema\b/.test(obj)) { if (/\bpublic\b/.test(roles)) errors.push(`grant on runforgood_private to public: ${obj.trim()}`); continue; }
+    const rl = roles.split(",").map((r) => r.trim());
+    const names = [...obj.matchAll(/runforgood_private\.(\w+)/g)].map((x) => x[1]);
+    const allTables = /all\s+tables\s+in\s+schema/.test(obj);
+    if (rl.includes("public")) errors.push(`grant on runforgood_private to public: ${obj.trim()}`);
+    if (rl.includes("anon")) {
+      const selectOnly = /^\s*select\b/.test(privs) && !/\b(insert|update|delete|truncate|references|trigger|all)\b/.test(privs.replace(/\([^)]*\)/g, ""));
+      if (allTables || !selectOnly || names.length === 0 || names.some((n) => !ANON_SELECT_OK.has(n))) errors.push(`grant on runforgood_private to anon: ${privs.trim()} on ${obj.trim()}`);
+    }
+    if (rl.includes("authenticated")) {
+      const bare = privs.replace(/\([^)]*\)/g, "");
+      if (allTables || /\b(all|truncate|references|trigger)\b/.test(bare)) errors.push(`grant on runforgood_private to authenticated: ${privs.trim()} on ${obj.trim()}`);
+    }
   }
   // audit_log must not be update/delete-able
   for (const m of joined.matchAll(/grant\s+([^;]*?)\s+on\s+(?:table\s+)?runforgood_private\.audit_log\s+to\s+([^;]+);/g)) {

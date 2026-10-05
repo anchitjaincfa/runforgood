@@ -27,4 +27,15 @@ do $$ declare r record; begin
   end loop; end $$;`;
   it("schema-wide RLS loop covers its schema", () => { expect(run(loop("runforgood_private", "runforgood_private")).errors).toEqual([]); });
   it("a loop over a DIFFERENT schema does not cover the table (negative control)", () => { expect(run(loop("runforgood_api", "runforgood_api")).errors.join()).toMatch(/RLS not enabled on runforgood_private.thing/); });
+  it("anon select on allowlisted catalog table (column-limited) is fine", () => { expect(run(good + "\ngrant select (id, slug) on runforgood_private.listing to anon;\ngrant usage on schema runforgood_private to anon, authenticated;").errors).toEqual([]); });
+  it("anon insert on a catalog table fails", () => { expect(run(good + "\ngrant insert on runforgood_private.listing to anon;").errors.join()).toMatch(/grant on runforgood_private to anon/); });
+  it("anon select on a NON-catalog table fails", () => { expect(run(good + "\ngrant select on runforgood_private.inquiry to anon;").errors.join()).toMatch(/grant on runforgood_private to anon/); });
+  it("authenticated ALL / schema-wide table grants fail", () => {
+    expect(run(good + "\ngrant all on runforgood_private.listing to authenticated;").errors.join()).toMatch(/to authenticated/);
+    expect(run(good + "\ngrant select on all tables in schema runforgood_private to authenticated;").errors.join()).toMatch(/to authenticated/);
+  });
+  it("authenticated column-limited insert/update passes; public grants fail", () => {
+    expect(run(good + "\ngrant update (mission) on runforgood_private.charity to authenticated;").errors).toEqual([]);
+    expect(run(good + "\ngrant select on runforgood_private.listing to public;").errors.join()).toMatch(/to public/);
+  });
 });
