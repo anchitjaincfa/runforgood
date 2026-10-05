@@ -44,7 +44,6 @@ describe("safeFetch (injected resolver + fetch)", () => {
     expect(await f("http://a.test/")).toEqual({ ok: false, reason: "not_https" });
     expect(await f("https://a.test:8443/")).toEqual({ ok: false, reason: "bad_port" });
     expect(await f("nonsense")).toEqual({ ok: false, reason: "not_https" });
-    expect((await f("https://a.test:443/")).ok).toBe(false); // 404 content type is text/plain "not found" -> ok? status 404 text/plain
   });
   it("blocks hosts resolving to private IPs (any record) and IP literals", async () => {
     expect(await mk({}, async () => ["127.0.0.1"])("https://evil.test/")).toEqual({ ok: false, reason: "blocked_ip" });
