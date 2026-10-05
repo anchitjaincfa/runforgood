@@ -1,0 +1,29 @@
+name: bootstrap
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency: bootstrap
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: scaffold
+        run: |
+          npx --yes create-next-app@16.3.8 gen --ts --tailwind --eslint --app --src-dir --use-npm --import-alias "@/*" --skip-install --yes
+          cp gen/package.json gen/tsconfig.json gen/next.config.ts gen/postcss.config.mjs gen/.gitignore .
+          cp gen/eslint.config.mjs . || true
+          cp -rn gen/src . ; cp -rn gen/public . || true
+          rm -rf gen
+          npm pkg set scripts.typecheck="next typegen && tsc --noEmit" scripts.test="vitest run" scripts.lint="eslint ."
+          npm install --save-exact zod@4.6.5 @supabase/supabase-js@2.117.2 server-only@0.0.1
+          npm install --save-dev --save-exact vitest@5.0.3 @types/node@22 @playwright/test@1.63.0
+          npm ls next react typescript eslint vitest zod || true
+      - name: commit
+        run: |
+          git config user.name "bootstrap-bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A; git commit -m "chore: scaffold next 16.3.8 + deps (generated)"; git push
