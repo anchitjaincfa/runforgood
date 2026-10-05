@@ -31,8 +31,8 @@ function mkFetch(map: Record<string, Resp | (() => Resp)>, log: string[] = []) {
   }) as unknown as typeof fetch;
   return impl;
 }
-const pub = async () => ["93.184.216.34"];
-const mk = (map: Record<string, Resp | (() => Resp)>, resolve = pub, log: string[] = []) => createSafeFetch({ resolve, fetchImpl: mkFetch(map, log), isDemo: () => false });
+const pub = async (_h?: string) => { void _h; return ["93.184.216.34"]; };
+const mk = (map: Record<string, Resp | (() => Resp)>, resolve: (h: string) => Promise<string[]> = pub, log: string[] = []) => createSafeFetch({ resolve, fetchImpl: mkFetch(map, log), isDemo: () => false });
 
 describe("safeFetch (injected resolver + fetch)", () => {
   it("fetches a public https page", async () => {
